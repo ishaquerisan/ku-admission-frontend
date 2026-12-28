@@ -1,0 +1,48 @@
+export const ROUTE_PATHS = {
+  LOGIN: '/login',
+  REGISTER: '/register',
+  REGISTER_WINDOW: '/register/:windowPublicId',
+  VERIFY_CONTACT: '/verify-contact',
+  FORGOT_PASSWORD: '/forgot-password',
+  RESET_PASSWORD: '/reset-password',
+  DASHBOARD: '/',
+  PROFILE: '/profile',
+  // Level 1
+  USERS: '/users',
+  USER_DETAILS: '/users/:publicId',
+  ROLES: '/roles',
+  ROLE_DETAILS: '/roles/:publicId',
+  ACADEMIC_YEARS: '/academic-years',
+  SYSTEM_SETTINGS: '/system-settings',
+  AUDIT_LOGS: '/audit-logs',
+  // Level 2
+  UNIVERSITY_PROFILE: '/university-profile',
+  COLLEGES: '/colleges',
+  COLLEGE_DETAILS: '/colleges/:publicId',
+  COLLEGE_TYPES: '/college-types',
+  MANAGEMENT_TYPES: '/management-types',
+  PROGRAMME_CATEGORIES: '/programme-categories',
+  COURSES: '/courses',
+  COLLEGE_COURSE_OFFERINGS: '/college-course-offerings',
+  AFFILIATIONS: '/affiliations',
+  COURSE_INTAKES: '/course-intakes',
+  // Level 3
+  EDUCATION_BOARDS: '/education-boards',
+  EXAMINATION_SCHEMES: '/examination-schemes',
+  ACADEMIC_STREAMS: '/academic-streams',
+  ACADEMIC_SUBJECTS: '/academic-subjects',
+  BOARD_STREAM_SUBJECTS: '/board-stream-subjects',
+  STUDENT_CONFIG_PREVIEW: '/student-config-preview',
+  // Level 4
+  ADMIN_APPLICATIONS: '/applications',
+  // Level 5
+  COURSE_ELIGIBILITY_RULES: '/course-eligibility-rules',
+  INDEX_CALCULATION_RULES: '/index-calculation-rules',
+  COURSE_EVALUATIONS: '/course-evaluations',
+  // Portals
+  COLLEGE_HOME: '/college',
+  STUDENT_HOME: '/student',
+  STUDENT_ELIGIBLE_COURSES: '/student/eligible-courses',
+  STUDENT_APPLICATION_WIZARD: '/student/applications/:applicationPublicId',
+  STUDENT_ELIGIBILITY_PREVIEW: '/student/applications/:applicationPublicId/preview-eligibility',
+} as const;
