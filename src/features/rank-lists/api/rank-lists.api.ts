@@ -68,6 +68,7 @@ export interface RankListSummaryItem {
   status: string;
   publishedAt: string | null;
   course?: { publicId: string; programmeCode: string; programmeName: string };
+  college?: { publicId: string; collegeCode: string; name: string } | null;
   category?: { publicId: string; code: string; name: string } | null;
 }
 
@@ -90,6 +91,31 @@ export interface RankListEntryItem {
 
 export interface RankListDetailItem extends RankListSummaryItem {
   entries?: RankListEntryItem[];
+}
+
+export interface StudentMyRankListItem {
+  rankListPublicId: string;
+  rankListCode: string;
+  rankListName: string;
+  rankListType: string;
+  category: string;
+  course: { publicId: string; programmeCode: string; programmeName: string } | null;
+  college?: { publicId: string; collegeCode: string; name: string } | null;
+  appliedColleges?: Array<{
+    publicId: string;
+    collegeCode: string;
+    name: string;
+    district?: string;
+    priorityOrder?: number;
+  }>;
+  cycle: { code: string; name: string } | null;
+  applicationNumber: string;
+  rankPosition: number;
+  finalIndex: number;
+  isTie: boolean;
+  entryStatus: string;
+  publishedAt: string | null;
+  disclaimer: string;
 }
 
 export const rankListsApi = {
@@ -219,10 +245,14 @@ export const rankListsApi = {
     return res.data.data;
   },
 
-  async listRankLists(cyclePublicId?: string) {
+  async listRankLists(params?: {
+    cyclePublicId?: string;
+    collegePublicId?: string;
+    coursePublicId?: string;
+  }) {
     const res = await apiClient.get<ApiSuccessResponse<RankListSummaryItem[]>>(
       '/rank-lists',
-      { params: cyclePublicId ? { cyclePublicId } : undefined },
+      { params },
     );
     return res.data.data;
   },
@@ -230,6 +260,13 @@ export const rankListsApi = {
   async getRankList(rankListPublicId: string) {
     const res = await apiClient.get<ApiSuccessResponse<RankListDetailItem>>(
       `/rank-lists/${rankListPublicId}`,
+    );
+    return res.data.data;
+  },
+
+  async getStudentMyRankLists(): Promise<StudentMyRankListItem[]> {
+    const res = await apiClient.get<ApiSuccessResponse<StudentMyRankListItem[]>>(
+      '/student/my-rank-lists',
     );
     return res.data.data;
   },

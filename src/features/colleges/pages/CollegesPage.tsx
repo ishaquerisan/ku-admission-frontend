@@ -62,6 +62,11 @@ export function CollegesPage() {
     participatesInCap: true,
     hasManagementRoute: false,
     hasCommunityRoute: false,
+    adminFullName: '',
+    adminEmail: '',
+    adminMobile: '',
+    adminPassword: '',
+    adminConfirmPassword: '',
   });
 
   const collegeTypesQuery = useQuery({
@@ -92,18 +97,56 @@ export function CollegesPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      collegesApi.create({
-        ...form,
-        managementTypePublicId: form.managementTypePublicId || undefined,
-        minorityTypePublicId: form.minorityStatus
-          ? form.minorityTypePublicId || undefined
+    mutationFn: () => {
+      if (form.adminPassword.length < 8) {
+        throw new Error('College Admin password must be at least 8 characters.');
+      }
+      if (form.adminPassword !== form.adminConfirmPassword) {
+        throw new Error('College Admin password and confirm password do not match.');
+      }
+      const {
+        adminFullName,
+        adminEmail,
+        adminMobile,
+        adminPassword,
+        adminConfirmPassword: _confirm,
+        ...collegePayload
+      } = form;
+      void _confirm;
+      return collegesApi.create({
+        ...collegePayload,
+        managementTypePublicId: collegePayload.managementTypePublicId || undefined,
+        minorityTypePublicId: collegePayload.minorityStatus
+          ? collegePayload.minorityTypePublicId || undefined
           : undefined,
-      }),
+        collegeAdmin: {
+          fullName: adminFullName.trim(),
+          email: adminEmail.trim(),
+          mobile: adminMobile.trim() || undefined,
+          password: adminPassword,
+        },
+      });
+    },
     onSuccess: () => {
-      toast.success('College created successfully.');
+      toast.success('College and College Administrator login created successfully.');
       queryClient.invalidateQueries({ queryKey: ['colleges'] });
       setCreateOpen(false);
+      setForm((prev) => ({
+        ...prev,
+        collegeCode: '',
+        name: '',
+        shortName: '',
+        addressLine1: '',
+        pinCode: '',
+        officialEmail: '',
+        officialPhone: '',
+        principalName: '',
+        adminFullName: '',
+        adminEmail: '',
+        adminMobile: '',
+        adminPassword: '',
+        adminConfirmPassword: '',
+      }));
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -535,6 +578,60 @@ export function CollegesPage() {
               />
               Community Route
             </label>
+          </div>
+
+          <div className="rounded-md border border-primary/20 bg-primary/5 p-4 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">
+                College Administrator Login Setup (Required)
+              </h3>
+              <p className="text-xs text-foreground-muted">
+                Creates the primary College Admin account automatically linked to this college.
+                The College Admin can then create and manage College Staff accounts from the College Portal.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="College Admin Full Name"
+                placeholder="e.g., Dr. Rajan Nair"
+                value={form.adminFullName}
+                onChange={(e) => setForm({ ...form, adminFullName: e.target.value })}
+                required
+              />
+              <Input
+                label="College Admin Login Email"
+                type="email"
+                placeholder="admin@college.ac.in"
+                value={form.adminEmail}
+                onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
+                required
+              />
+              <Input
+                label="College Admin Mobile (Optional)"
+                placeholder="e.g., 9847012345"
+                value={form.adminMobile}
+                onChange={(e) => setForm({ ...form, adminMobile: e.target.value })}
+              />
+              <div className="hidden sm:block" />
+              <Input
+                label="Login Password (min 8 chars)"
+                type="password"
+                placeholder="Enter password"
+                value={form.adminPassword}
+                onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
+                minLength={8}
+                required
+              />
+              <Input
+                label="Confirm Login Password"
+                type="password"
+                placeholder="Re-enter password"
+                value={form.adminConfirmPassword}
+                onChange={(e) => setForm({ ...form, adminConfirmPassword: e.target.value })}
+                minLength={8}
+                required
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t border-border pt-4">

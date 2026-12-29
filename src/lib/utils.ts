@@ -14,7 +14,11 @@ export function extractErrorMessage(
   if (axios.isAxiosError<ApiErrorResponse>(error)) {
     const data = error.response?.data;
     if (data?.error?.details && Array.isArray(data.error.details)) {
-      return data.error.details.join(' ');
+      const detailText = data.error.details.join(' • ');
+      if (data.message && data.message !== 'Validation failed') {
+        return `${data.message} ${detailText}`;
+      }
+      return detailText;
     }
     if (data?.message) {
       return data.message;

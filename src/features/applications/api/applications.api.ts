@@ -184,6 +184,41 @@ export interface ApplicationPaymentSummary {
   payments: ApplicationPaymentItem[];
 }
 
+export interface StudentOptionWithIndexItem {
+  publicId: string;
+  priorityOrder: number;
+  collegeCoursePublicId: string;
+  college: {
+    publicId: string;
+    collegeCode: string;
+    name: string;
+    district: string;
+  };
+  course: {
+    publicId: string;
+    programmeCode: string;
+    programmeName: string;
+    programmeLevel: string;
+  };
+  indexSource: 'OFFICIAL' | 'PROVISIONAL' | 'PENDING';
+  eligibilityStatus: string;
+  calculationStatus: string;
+  baseIndexMark: number | null;
+  totalWeightage: number;
+  attemptDeduction: number;
+  finalIndexMark: number | null;
+}
+
+export interface StudentApplicationOptionsIndexGroup {
+  applicationPublicId: string;
+  applicationNumber: string;
+  applicationRouteCode: string;
+  status: string;
+  paymentStatus: string;
+  academicYear: { publicId: string; code: string; name: string } | null;
+  options: StudentOptionWithIndexItem[];
+}
+
 export interface ApplicationDocumentItem {
   publicId: string;
   documentCode: string;
@@ -412,6 +447,15 @@ export const applicationsApi = {
     const res = await apiClient.get<ApiSuccessResponse<StudentApplicationSummary[]>>(
       '/student/applications',
     );
+    return res.data.data;
+  },
+
+  async getOwnOptionsWithIndexMarks(): Promise<
+    StudentApplicationOptionsIndexGroup[]
+  > {
+    const res = await apiClient.get<
+      ApiSuccessResponse<StudentApplicationOptionsIndexGroup[]>
+    >('/student/my-options-index-marks');
     return res.data.data;
   },
 

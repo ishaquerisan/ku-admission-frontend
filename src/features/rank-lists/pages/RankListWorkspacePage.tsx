@@ -10,10 +10,13 @@ import {
   Plus,
   Send,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdmissionContext } from '@/app/providers/AdmissionContextProvider';
 import { rankListsApi } from '../api/rank-lists.api';
+import { collegesApi } from '@/features/colleges/api/colleges.api';
+import { coursesApi } from '@/features/courses/api/courses.api';
 import { extractErrorMessage } from '@/lib/utils';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -34,7 +37,10 @@ export function RankListWorkspacePage() {
   );
   const [selectedPolicyVersionId, setSelectedPolicyVersionId] = React.useState<string>('');
   const [listSearch, setListSearch] = React.useState('');
+  const [listCollegeFilter, setListCollegeFilter] = React.useState('');
+  const [listCourseFilter, setListCourseFilter] = React.useState('');
   const [listTypeFilter, setListTypeFilter] = React.useState('');
+  const [listStatusFilter, setListStatusFilter] = React.useState('');
   const [newPolicyCode, setNewPolicyCode] = React.useState('');
   const [newPolicyName, setNewPolicyName] = React.useState('');
 
@@ -85,22 +91,44 @@ export function RankListWorkspacePage() {
     enabled: Boolean(selectedCycleId),
   });
 
+  const collegesQuery = useQuery({
+    queryKey: ['colleges', 'all'],
+    queryFn: () => collegesApi.list({ page: 1, limit: 100 }),
+  });
+
+  const coursesQuery = useQuery({
+    queryKey: ['courses', 'all'],
+    queryFn: () => coursesApi.list({ page: 1, limit: 100 }),
+  });
+
   const listsQuery = useQuery({
-    queryKey: ['rank-lists', activeAdmissionType?.publicId, selectedCycleId],
-    queryFn: () => rankListsApi.listRankLists(selectedCycleId || undefined),
+    queryKey: [
+      'rank-lists',
+      activeAdmissionType?.publicId,
+      selectedCycleId,
+      listCollegeFilter,
+      listCourseFilter,
+    ],
+    queryFn: () =>
+      rankListsApi.listRankLists({
+        cyclePublicId: selectedCycleId || undefined,
+        collegePublicId: listCollegeFilter || undefined,
+        coursePublicId: listCourseFilter || undefined,
+      }),
   });
 
   const filteredRankLists = React.useMemo(() => {
     const q = listSearch.trim().toLowerCase();
     return (listsQuery.data ?? []).filter((l) => {
       if (listTypeFilter && l.rankListType !== listTypeFilter) return false;
+      if (listStatusFilter && l.status !== listStatusFilter) return false;
       if (q) {
-        const hay = `${l.rankListCode} ${l.rankListName} ${l.course?.programmeName ?? ''} ${l.category?.code ?? ''}`.toLowerCase();
+        const hay = `${l.rankListCode} ${l.rankListName} ${l.course?.programmeName ?? ''} ${l.course?.programmeCode ?? ''} ${l.college?.name ?? ''} ${l.category?.code ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [listsQuery.data, listSearch, listTypeFilter]);
+  }, [listsQuery.data, listSearch, listTypeFilter, listStatusFilter]);
 
   const createPolicyMutation = useMutation({
     mutationFn: () =>
@@ -333,10 +361,12 @@ export function RankListWorkspacePage() {
                         onChange={(e) => updatePolicyMutation.mutate({ rankingScope: e.target.value })}
                         className="h-9 w-full rounded border border-border bg-surface px-2"
                       >
-                        <option value="COURSE_ACROSS_COLLEGES">COURSE_ACROSS_COLLEGES</option>
                         <option value="COLLEGE_COURSE">COLLEGE_COURSE</option>
-                        <option value="DEPARTMENT_COURSE">DEPARTMENT_COURSE</option>
-                        <option value="PROGRAMME_CENTRE">PROGRAMME_CENTRE</option>
+                        {pv.rankingScope && pv.rankingScope !== 'COLLEGE_COURSE' && (
+                          <option value={pv.rankingScope} disabled>
+                            {pv.rankingScope} (Legacy)
+                          </option>
+                        )}
                       </select>
                     </div>
                     <div>
@@ -347,10 +377,12 @@ export function RankListWorkspacePage() {
                         onChange={(e) => updatePolicyMutation.mutate({ finalTiePolicy: e.target.value })}
                         className="h-9 w-full rounded border border-border bg-surface px-2"
                       >
-                        <option value="SAME_RANK">SAME_RANK (1, 1, 3)</option>
-                        <option value="DENSE_RANK">DENSE_RANK (1, 1, 2)</option>
                         <option value="UNIVERSITY_DEFINED_FINAL_RULE">UNIVERSITY_DEFINED_FINAL_RULE</option>
-                        <option value="MANUAL_REVIEW">MANUAL_REVIEW</option>
+                        {pv.finalTiePolicy && pv.finalTiePolicy !== 'UNIVERSITY_DEFINED_FINAL_RULE' && (
+                          <option value={pv.finalTiePolicy} disabled>
+                            {pv.finalTiePolicy} (Legacy)
+                          </option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -533,17 +565,59 @@ export function RankListWorkspacePage() {
 
           {/* Generated Rank Lists */}
           <Card>
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base">
-                {streamCode} General &amp; Category Rank Lists ({filteredRankLists.length})
-              </CardTitle>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  placeholder="Search course, code, or category..."
-                  value={listSearch}
-                  onChange={(e) => setListSearch(e.target.value)}
-                  className="h-8 w-56 text-xs"
-                />
+            <CardHeader className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base">
+                  {streamCode} General &amp; Category Rank Lists ({filteredRankLists.length})
+                </CardTitle>
+                {(listCollegeFilter ||
+                  listCourseFilter ||
+                  listTypeFilter ||
+                  listStatusFilter ||
+                  listSearch) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setListCollegeFilter('');
+                      setListCourseFilter('');
+                      setListTypeFilter('');
+                      setListStatusFilter('');
+                      setListSearch('');
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" /> Clear Filters
+                  </Button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                <select
+                  value={listCollegeFilter}
+                  onChange={(e) => setListCollegeFilter(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs"
+                >
+                  <option value="">All Colleges (College-wise)</option>
+                  {(collegesQuery.data?.items ?? []).map((col) => (
+                    <option key={col.publicId} value={col.publicId}>
+                      {col.name} ({col.collegeCode})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={listCourseFilter}
+                  onChange={(e) => setListCourseFilter(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs"
+                >
+                  <option value="">All Courses (Course-wise)</option>
+                  {(coursesQuery.data?.items ?? []).map((c) => (
+                    <option key={c.publicId} value={c.publicId}>
+                      {c.programmeCode} — {c.programmeName}
+                    </option>
+                  ))}
+                </select>
+
                 <select
                   value={listTypeFilter}
                   onChange={(e) => setListTypeFilter(e.target.value)}
@@ -555,6 +629,24 @@ export function RankListWorkspacePage() {
                   <option value="SUBCATEGORY">SUBCATEGORY</option>
                   <option value="SPECIAL">SPECIAL</option>
                 </select>
+
+                <select
+                  value={listStatusFilter}
+                  onChange={(e) => setListStatusFilter(e.target.value)}
+                  className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="PUBLISHED">PUBLISHED</option>
+                  <option value="APPROVED">APPROVED</option>
+                  <option value="PREVIEW">PREVIEW</option>
+                </select>
+
+                <Input
+                  placeholder="Search code, course, category..."
+                  value={listSearch}
+                  onChange={(e) => setListSearch(e.target.value)}
+                  className="h-8 text-xs"
+                />
               </div>
             </CardHeader>
             <CardContent>
@@ -563,7 +655,8 @@ export function RankListWorkspacePage() {
                   <thead className="border-b border-border text-foreground-muted">
                     <tr>
                       <th className="py-2 pr-3">Code</th>
-                      <th className="py-2 pr-3">Rank List</th>
+                      <th className="py-2 pr-3">Rank List &amp; Course</th>
+                      <th className="py-2 pr-3">College</th>
                       <th className="py-2 pr-3">Type</th>
                       <th className="py-2 pr-3 text-right">Candidates</th>
                       <th className="py-2 pr-3 text-right">Matrix Seats</th>
@@ -575,7 +668,17 @@ export function RankListWorkspacePage() {
                     {filteredRankLists.map((l) => (
                       <tr key={l.publicId}>
                         <td className="py-2 pr-3 font-medium">{l.rankListCode}</td>
-                        <td className="py-2 pr-3">{l.rankListName}</td>
+                        <td className="py-2 pr-3">
+                          <p className="font-medium text-foreground">{l.rankListName}</p>
+                          {l.course && (
+                            <p className="font-mono text-[11px] text-foreground-muted">
+                              {l.course.programmeCode} — {l.course.programmeName}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-2 pr-3 text-foreground-muted">
+                          {l.college ? `${l.college.name} (${l.college.collegeCode})` : 'All Colleges'}
+                        </td>
                         <td className="py-2 pr-3">
                           <Badge variant={l.rankListType === 'GENERAL' ? 'accent' : 'default'}>
                             {l.category?.code || l.rankListType}

@@ -1,5 +1,6 @@
 import type { AuthUser } from '@/types/auth';
 import { ROLE_CODES } from '@/constants/permissions';
+import { ROUTE_PATHS } from '@/app/router/route-paths';
 
 export function hasPermission(
   user: AuthUser | null | undefined,
@@ -51,4 +52,29 @@ export function getPortalKind(
     return 'student';
   }
   return 'admin';
+}
+
+export function getPortalHomePath(user: AuthUser | null | undefined): string {
+  const portal = getPortalKind(user);
+  if (portal === 'college') return ROUTE_PATHS.COLLEGE_HOME;
+  if (portal === 'student') return ROUTE_PATHS.STUDENT_HOME;
+  return ROUTE_PATHS.DASHBOARD;
+}
+
+export function isPathAllowedForPortal(
+  path: string,
+  portal: 'admin' | 'college' | 'student',
+): boolean {
+  if (portal === 'student') {
+    return path === ROUTE_PATHS.STUDENT_HOME || path.startsWith(`${ROUTE_PATHS.STUDENT_HOME}/`);
+  }
+  if (portal === 'college') {
+    return path === ROUTE_PATHS.COLLEGE_HOME || path.startsWith(`${ROUTE_PATHS.COLLEGE_HOME}/`);
+  }
+  return (
+    path !== ROUTE_PATHS.STUDENT_HOME &&
+    !path.startsWith(`${ROUTE_PATHS.STUDENT_HOME}/`) &&
+    path !== ROUTE_PATHS.COLLEGE_HOME &&
+    !path.startsWith(`${ROUTE_PATHS.COLLEGE_HOME}/`)
+  );
 }

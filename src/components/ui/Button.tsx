@@ -13,17 +13,17 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary text-primary-foreground hover:bg-primary-hover focus-visible:ring-primary',
+    'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover focus-visible:ring-primary',
   accent:
-    'bg-accent text-accent-foreground hover:bg-accent-hover focus-visible:ring-accent',
+    'bg-accent text-accent-foreground shadow-xs hover:bg-accent-hover focus-visible:ring-accent',
   secondary:
-    'bg-slate-100 text-foreground hover:bg-slate-200 focus-visible:ring-slate-400',
+    'bg-slate-100 text-slate-800 hover:bg-slate-200/80 focus-visible:ring-slate-400',
   outline:
-    'border border-border bg-surface text-foreground hover:bg-slate-50 focus-visible:ring-primary',
+    'border border-slate-200 bg-white text-slate-700 shadow-xs hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-primary',
   ghost:
-    'bg-transparent text-foreground hover:bg-slate-100 focus-visible:ring-slate-400',
+    'bg-transparent text-slate-700 hover:bg-slate-100 focus-visible:ring-slate-400',
   danger:
-    'bg-status-danger text-white hover:bg-red-800 focus-visible:ring-status-danger',
+    'bg-status-danger text-white shadow-xs hover:bg-red-700 focus-visible:ring-status-danger',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -38,7 +38,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex items-center justify-center rounded-lg font-medium transition-all active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
         variantClasses[variant],
         sizeClasses[size],
         className,

@@ -17,7 +17,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         {label && (
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-foreground"
+            className="block text-xs font-semibold tracking-wide text-slate-700"
           >
             {label}
           </label>
@@ -27,18 +27,18 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           id={inputId}
           aria-invalid={Boolean(error)}
           className={cn(
-            'flex h-9 w-full rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-foreground placeholder:text-foreground-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60',
+            'flex h-9 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 transition-all focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:opacity-60',
             error && 'border-status-danger focus:border-status-danger focus:ring-status-danger/20',
             className,
           )}
           {...props}
         />
         {error ? (
-          <p className="text-xs text-status-danger" role="alert">
+          <p className="text-xs font-medium text-status-danger" role="alert">
             {error}
           </p>
         ) : helperText ? (
-          <p className="text-xs text-foreground-muted">{helperText}</p>
+          <p className="text-xs text-slate-500">{helperText}</p>
         ) : null}
       </div>
     );

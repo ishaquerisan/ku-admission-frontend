@@ -48,10 +48,20 @@ export const ROUTE_PATHS = {
   // Level 7 — Rank List Generation & Publication
   RANK_LISTS: '/rank-lists',
   RANK_LIST_DETAILS: '/rank-lists/:rankListPublicId',
+  // Level 8 — Preferences & Iterative Allotment (IGCVR)
+  ALLOTMENT_WORKSPACE: '/allotment',
+  ALLOTMENT_RUN_RESULTS: '/allotment-runs/:runPublicId',
+  // Level 9 — Admission Confirmation, SBI e-Pay & Joining
+  ADMISSION_CONFIRMATION: '/admission-confirmation',
+  // Level 10 — College Admission, Verification, Spot Admissions & Section Messaging
+  COLLEGE_OPERATIONS: '/college-operations',
   // Portals
   COLLEGE_HOME: '/college',
   STUDENT_HOME: '/student',
   STUDENT_ELIGIBLE_COURSES: '/student/eligible-courses',
+  STUDENT_OPTIONS_INDEX: '/student/options-index-marks',
+  STUDENT_RANK_LISTS: '/student/rank-lists',
+  STUDENT_ALLOTMENT: '/student/allotment',
   STUDENT_APPLICATION_WIZARD: '/student/applications/:applicationPublicId',
   STUDENT_ELIGIBILITY_PREVIEW: '/student/applications/:applicationPublicId/preview-eligibility',
 } as const;

@@ -8,9 +8,11 @@ import {
   Building2,
   Calculator,
   CalendarRange,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
+  FileWarning,
   FolderKanban,
   GraduationCap,
   Layers,
@@ -20,6 +22,7 @@ import {
   LogOut,
   Menu,
   ScrollText,
+  Search,
   Settings,
   ShieldCheck,
   Tags,
@@ -34,7 +37,6 @@ import { PERMISSIONS } from '@/constants/permissions';
 import { hasPermission } from '@/lib/permissions';
 import { dashboardApi } from '@/features/dashboard/api/dashboard.api';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/Badge';
 
 interface NavItem {
   label: string;
@@ -44,6 +46,7 @@ interface NavItem {
 }
 
 interface NavGroup {
+  id: string;
   title: string;
   sectionScope: 'stream' | 'common';
   items: NavItem[];
@@ -64,13 +67,6 @@ function getStreamDisplayLabel(code: string): string {
   }
 }
 
-/**
- * Dynamically builds the entire Admin Portal navigation based on the selected
- * Admission Stream (UG, PG, B.Ed, PG_DEPT, etc.).
- * - Stream-scoped sections change labels and available modules per academic level.
- * - Common platform sections (Colleges, University, Users, Roles, Academic Years, System)
- *   remain shared across all streams.
- */
 function buildNavGroupsForStream(streamCode: string): NavGroup[] {
   const code = (streamCode || 'UG').toUpperCase();
   const label = getStreamDisplayLabel(code);
@@ -78,6 +74,7 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
   const qualificationGroup: NavGroup =
     code === 'UG'
       ? {
+          id: 'qualification',
           title: 'UG Qualification (+2 / HSE)',
           sectionScope: 'stream',
           items: [
@@ -115,6 +112,7 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
         }
       : code === 'PG' || code === 'PG_DEPT'
         ? {
+            id: 'qualification',
             title: `${label} Qualification (UG Degree)`,
             sectionScope: 'stream',
             items: [
@@ -133,6 +131,7 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
             ],
           }
         : {
+            id: 'qualification',
             title: `${label} Qualification Setup`,
             sectionScope: 'stream',
             items: [
@@ -153,6 +152,7 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
 
   return [
     {
+      id: 'workspace',
       title: `${label} Workspace`,
       sectionScope: 'stream',
       items: [
@@ -171,6 +171,50 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
       ],
     },
     {
+      id: 'pipeline',
+      title: `${label} Admission Pipeline`,
+      sectionScope: 'stream',
+      items: [
+        {
+          label: `${label} Seat Matrix Generation`,
+          to: ROUTE_PATHS.SEAT_MATRIX_WORKSPACE,
+          icon: Layers,
+          permission: PERMISSIONS.SEAT_MATRIX_VIEW,
+        },
+        {
+          label: `${label} Rank Lists & Publication`,
+          to: ROUTE_PATHS.RANK_LISTS,
+          icon: ListChecks,
+          permission: PERMISSIONS.RANK_LIST_VIEW,
+        },
+        {
+          label: `${label} Allotment (IGCVR)`,
+          to: ROUTE_PATHS.ALLOTMENT_WORKSPACE,
+          icon: Layers,
+          permission: PERMISSIONS.ALLOTMENT_RUN_VIEW,
+        },
+        {
+          label: `${label} Confirmation & Joining`,
+          to: ROUTE_PATHS.ADMISSION_CONFIRMATION,
+          icon: ShieldCheck,
+          permission: PERMISSIONS.ADMISSION_CONFIRMATION_VIEW,
+        },
+        {
+          label: `${label} Defect Memos`,
+          to: `${ROUTE_PATHS.ADMISSION_CONFIRMATION}?tab=defects`,
+          icon: FileWarning,
+          permission: PERMISSIONS.ADMISSION_CONFIRMATION_VIEW,
+        },
+        {
+          label: `${label} College Ops, Spot & Messages`,
+          to: ROUTE_PATHS.COLLEGE_OPERATIONS,
+          icon: Building2,
+          permission: PERMISSIONS.COLLEGE_STUDENTS_VIEW,
+        },
+      ],
+    },
+    {
+      id: 'programmes',
       title: `${label} Programmes`,
       sectionScope: 'stream',
       items: [
@@ -188,8 +232,8 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
         },
       ],
     },
-    qualificationGroup,
     {
+      id: 'eligibility',
       title: `${label} Eligibility & Index`,
       sectionScope: 'stream',
       items: [
@@ -213,26 +257,10 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
         },
       ],
     },
+    qualificationGroup,
     {
-      title: `${label} Seat Matrix`,
-      sectionScope: 'stream',
-      items: [
-        {
-          label: `${label} Seat Matrix Generation`,
-          to: ROUTE_PATHS.SEAT_MATRIX_WORKSPACE,
-          icon: Layers,
-          permission: PERMISSIONS.SEAT_MATRIX_VIEW,
-        },
-        {
-          label: `${label} Rank Lists & Publication`,
-          to: ROUTE_PATHS.RANK_LISTS,
-          icon: ListChecks,
-          permission: PERMISSIONS.RANK_LIST_VIEW,
-        },
-      ],
-    },
-    {
-      title: 'Common — Institution',
+      id: 'institution',
+      title: 'Institution Masters',
       sectionScope: 'common',
       items: [
         {
@@ -268,7 +296,8 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
       ],
     },
     {
-      title: 'Common — Platform & Access',
+      id: 'platform',
+      title: 'Platform & Access',
       sectionScope: 'common',
       items: [
         {
@@ -312,38 +341,63 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
   ];
 }
 
-function getBreadcrumbLabel(pathname: string, streamLabel: string): string {
-  if (pathname === '/') return `${streamLabel} Workspace / Dashboard`;
-  if (pathname.startsWith('/applications')) return `${streamLabel} Workspace / Applications`;
-  if (pathname.startsWith('/courses')) return `${streamLabel} Programmes / Courses`;
+function getBreadcrumbParts(
+  pathname: string,
+  search: string,
+  streamLabel: string,
+): [string, string] {
+  if (pathname === '/') return [`${streamLabel} Workspace`, 'Dashboard'];
+  if (pathname.startsWith('/applications')) return [`${streamLabel} Workspace`, 'Applications'];
+  if (pathname.startsWith('/courses')) return [`${streamLabel} Programmes`, 'Courses'];
   if (pathname.startsWith('/college-course-offerings'))
-    return `${streamLabel} Programmes / College Offerings`;
+    return [`${streamLabel} Programmes`, 'College Offerings'];
   if (pathname.startsWith('/course-eligibility-rules'))
-    return `${streamLabel} Eligibility & Index / Eligibility Rules`;
+    return [`${streamLabel} Eligibility & Index`, 'Eligibility Rules'];
   if (pathname.startsWith('/index-calculation-rules'))
-    return `${streamLabel} Eligibility & Index / Course Index Rules`;
+    return [`${streamLabel} Eligibility & Index`, 'Course Index Rules'];
   if (pathname.startsWith('/course-evaluations'))
-    return `${streamLabel} Eligibility & Index / Index Calculation`;
+    return [`${streamLabel} Eligibility & Index`, 'Index Calculation'];
   if (pathname.startsWith('/seat-matrix'))
-    return `${streamLabel} Seat Matrix / Seat Matrix Generation`;
+    return [`${streamLabel} Pipeline`, 'Seat Matrix Generation'];
   if (pathname.startsWith('/rank-lists'))
-    return `${streamLabel} Rank Lists / Generation & Publication`;
-  if (pathname.startsWith('/education-boards')) return `${streamLabel} Qualification / Education Boards`;
-  if (pathname.startsWith('/academic-streams')) return `${streamLabel} Qualification / Streams`;
-  if (pathname.startsWith('/academic-subjects')) return `${streamLabel} Qualification / Subjects`;
+    return [`${streamLabel} Pipeline`, 'Rank Lists & Publication'];
+  if (pathname.startsWith('/allotment'))
+    return [`${streamLabel} Pipeline`, 'Allotment Engine (IGCVR)'];
+  if (pathname.startsWith('/admission-confirmation')) {
+    const tab = new URLSearchParams(search).get('tab');
+    if (tab === 'defects') return [`${streamLabel} Pipeline`, 'Defect Memos'];
+    return [`${streamLabel} Pipeline`, 'Confirmation & Joining'];
+  }
+  if (pathname.startsWith('/college-operations'))
+    return [`${streamLabel} Pipeline`, 'College Ops, Spot & Messages'];
+  if (pathname.startsWith('/education-boards'))
+    return [`${streamLabel} Qualification`, 'Education Boards'];
+  if (pathname.startsWith('/academic-streams'))
+    return [`${streamLabel} Qualification`, 'Streams'];
+  if (pathname.startsWith('/academic-subjects'))
+    return [`${streamLabel} Qualification`, 'Subjects'];
   if (pathname.startsWith('/board-stream-subjects'))
-    return `${streamLabel} Qualification / Board-Stream Subjects`;
-  if (pathname.startsWith('/colleges')) return 'Common — Institution / Colleges';
-  if (pathname.startsWith('/university-profile')) return 'Common — Institution / University Profile';
-  if (pathname.startsWith('/users')) return 'Common — Platform / Users';
-  if (pathname.startsWith('/roles')) return 'Common — Platform / Roles & Permissions';
-  if (pathname.startsWith('/academic-years')) return 'Common — Platform / Academic Years';
+    return [`${streamLabel} Qualification`, 'Board-Stream Subjects'];
+  if (pathname.startsWith('/colleges')) return ['Institution Masters', 'Colleges'];
+  if (pathname.startsWith('/university-profile'))
+    return ['Institution Masters', 'University Profile'];
+  if (pathname.startsWith('/users')) return ['Platform & Access', 'Users'];
+  if (pathname.startsWith('/roles')) return ['Platform & Access', 'Roles & Permissions'];
+  if (pathname.startsWith('/academic-years')) return ['Platform & Access', 'Academic Years'];
   if (pathname.startsWith('/multi-admission-setup'))
-    return 'Common — Platform / Multi-Admission Setup';
-  if (pathname.startsWith('/system-settings')) return 'Common — Platform / System Settings';
-  if (pathname.startsWith('/audit-logs')) return 'Common — Platform / Audit Logs';
-  if (pathname.startsWith('/profile')) return 'Account / My Profile';
-  return `${streamLabel} Administration`;
+    return ['Platform & Access', 'Multi-Admission Setup'];
+  if (pathname.startsWith('/system-settings'))
+    return ['Platform & Access', 'System Settings'];
+  if (pathname.startsWith('/audit-logs')) return ['Platform & Access', 'Audit Logs'];
+  if (pathname.startsWith('/profile')) return ['Account', 'My Profile'];
+  return [`${streamLabel} Administration`, 'Overview'];
+}
+
+function getInitials(name?: string | null): string {
+  if (!name) return 'AD';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
 export function AdminLayout() {
@@ -361,6 +415,8 @@ export function AdminLayout() {
   const [collapsed, setCollapsed] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
+  const [menuSearch, setMenuSearch] = React.useState('');
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
 
   const activeStreamCode = activeAdmissionType?.code ?? 'UG';
   const activeStreamLabel = getStreamDisplayLabel(activeStreamCode);
@@ -382,25 +438,31 @@ export function AdminLayout() {
     [activeStreamCode],
   );
 
-  const visibleGroups = React.useMemo(
-    () =>
-      navGroups
-        .map((group) => ({
-          ...group,
-          items: group.items.filter(
-            (item) => !item.permission || hasPermission(user, item.permission),
-          ),
-        }))
-        .filter((group) => group.items.length > 0),
-    [navGroups, user],
-  );
+  const visibleGroups = React.useMemo(() => {
+    const q = menuSearch.trim().toLowerCase();
+    return navGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          if (item.permission && !hasPermission(user, item.permission)) return false;
+          if (!q) return true;
+          return (
+            item.label.toLowerCase().includes(q) ||
+            group.title.toLowerCase().includes(q)
+          );
+        }),
+      }))
+      .filter((group) => group.items.length > 0);
+  }, [navGroups, user, menuSearch]);
+
+  const toggleGroup = (id: string) => {
+    setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleStreamSelectChange = (newTypePublicId: string) => {
     const nextStream = availableAdmissionTypes.find((t) => t.publicId === newTypePublicId);
     switchAdmissionType(newTypePublicId);
 
-    // If current route is UG-only (e.g. Education Boards, Board-Stream Subjects) and user switched away from UG,
-    // redirect cleanly to Dashboard for the newly selected stream.
     const nextCode = nextStream?.code?.toUpperCase() ?? 'UG';
     const ugOnlyPaths: string[] = [
       ROUTE_PATHS.EDUCATION_BOARDS,
@@ -412,22 +474,35 @@ export function AdminLayout() {
     }
   };
 
+  const [crumbSection, crumbPage] = getBreadcrumbParts(
+    location.pathname,
+    location.search,
+    activeStreamLabel,
+  );
+
+  const isDefectsRoute =
+    location.pathname === ROUTE_PATHS.ADMISSION_CONFIRMATION &&
+    new URLSearchParams(location.search).get('tab') === 'defects';
+
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-primary text-primary-foreground">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#0B1F36] via-[#0F2942] to-[#091A2E] text-white shadow-xl">
+      {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-        <Link to={ROUTE_PATHS.DASHBOARD} className="flex items-center gap-2.5 overflow-hidden">
-          <img
-            src="/assets/ku-crest.svg"
-            alt="KU Crest"
-            className="h-8 w-8 shrink-0 rounded-md bg-white/10 p-0.5"
-          />
+        <Link to={ROUTE_PATHS.DASHBOARD} className="flex items-center gap-3 overflow-hidden">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 p-1 ring-1 ring-white/15">
+            <img
+              src="/assets/ku-crest.svg"
+              alt="KU Crest"
+              className="h-full w-full object-contain"
+            />
+          </div>
           {!collapsed && (
-            <div className="truncate">
-              <p className="truncate text-xs font-medium text-slate-300">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-medium tracking-wide text-teal-300/90">
                 Kannur University
               </p>
-              <p className="truncate text-sm font-semibold text-white">
-                {activeStreamLabel} Admissions
+              <p className="truncate text-sm font-bold tracking-tight text-white">
+                {activeStreamLabel} Admin Portal
               </p>
             </div>
           )}
@@ -436,7 +511,7 @@ export function AdminLayout() {
           type="button"
           onClick={() => setCollapsed((c) => !c)}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="hidden rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:inline-flex"
+          className="hidden rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white lg:inline-flex"
         >
           {collapsed ? (
             <ChevronRight className="h-4 w-4" />
@@ -448,108 +523,156 @@ export function AdminLayout() {
           type="button"
           onClick={() => setMobileOpen(false)}
           aria-label="Close navigation menu"
-          className="rounded-md p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
+          className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Sidebar Academic Level / Stream Selector */}
-      {!collapsed && availableAdmissionTypes.length > 0 && (
-        <div className="border-b border-white/10 px-3 py-3">
-          <label
-            htmlFor="sidebar-admission-level-select"
-            className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-slate-300"
-          >
-            Academic Level / Stream
-          </label>
-          <select
-            id="sidebar-admission-level-select"
-            value={activeAdmissionType?.publicId ?? ''}
-            onChange={(e) => handleStreamSelectChange(e.target.value)}
-            className="w-full rounded-md border border-white/20 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white focus:border-accent focus:outline-none"
-          >
-            {availableAdmissionTypes.map((stream) => (
-              <option
-                key={stream.publicId}
-                value={stream.publicId}
-                className="bg-slate-900 text-white"
+      {/* Stream Selector & Quick Menu Search */}
+      {!collapsed && (
+        <div className="space-y-2.5 border-b border-white/10 px-3 py-3">
+          {availableAdmissionTypes.length > 0 && (
+            <div>
+              <label
+                htmlFor="sidebar-admission-level-select"
+                className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-slate-400"
               >
-                {stream.code} — {stream.name}
-              </option>
-            ))}
-          </select>
+                Admission Stream
+              </label>
+              <select
+                id="sidebar-admission-level-select"
+                value={activeAdmissionType?.publicId ?? ''}
+                onChange={(e) => handleStreamSelectChange(e.target.value)}
+                className="w-full rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors focus:border-teal-400 focus:bg-white/15 focus:outline-none"
+              >
+                {availableAdmissionTypes.map((stream) => (
+                  <option
+                    key={stream.publicId}
+                    value={stream.publicId}
+                    className="bg-slate-900 text-white"
+                  >
+                    {stream.code} — {stream.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={menuSearch}
+              onChange={(e) => setMenuSearch(e.target.value)}
+              placeholder="Quick find menu..."
+              className="h-8 w-full rounded-lg border border-white/10 bg-white/5 pl-8 pr-2.5 text-xs text-white placeholder:text-slate-400 focus:border-teal-400/60 focus:bg-white/10 focus:outline-none"
+            />
+          </div>
         </div>
       )}
 
-      <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Main navigation">
-        {visibleGroups.map((group) => (
-          <div key={group.title}>
-            {!collapsed && (
-              <p
-                className={cn(
-                  'mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider',
-                  group.sectionScope === 'stream' ? 'text-amber-300/90' : 'text-slate-400',
-                )}
-              >
-                {group.title}
-              </p>
-            )}
-            <ul className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={`${group.title}-${item.to}`}>
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/'}
-                      onClick={() => setMobileOpen(false)}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
-                          isActive
-                            ? 'bg-accent text-white'
-                            : 'text-slate-200 hover:bg-white/10 hover:text-white',
-                          collapsed && 'justify-center px-2',
-                        )
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      {/* Navigation Groups */}
+      <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-3.5" aria-label="Main navigation">
+        {visibleGroups.map((group) => {
+          const isGroupCollapsed = !menuSearch.trim() && Boolean(collapsedGroups[group.id]);
+          return (
+            <div key={group.id}>
+              {!collapsed && (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1 text-left transition-colors hover:bg-white/5"
+                >
+                  <span
+                    className={cn(
+                      'text-[10px] font-bold uppercase tracking-wider',
+                      group.sectionScope === 'stream'
+                        ? 'text-teal-300/90'
+                        : 'text-slate-400',
+                    )}
+                  >
+                    {group.title}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      'h-3.5 w-3.5 text-slate-400 transition-transform',
+                      isGroupCollapsed && '-rotate-90',
+                    )}
+                  />
+                </button>
+              )}
+
+              {(!isGroupCollapsed || collapsed) && (
+                <ul className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const [itemPath, itemQuery] = item.to.split('?');
+                    const hasQuery = Boolean(itemQuery);
+                    return (
+                      <li key={`${group.id}-${item.to}`}>
+                        <NavLink
+                          to={item.to}
+                          end={item.to === '/'}
+                          onClick={() => setMobileOpen(false)}
+                          title={collapsed ? item.label : undefined}
+                          className={({ isActive }) => {
+                            const effectiveActive = hasQuery
+                              ? location.pathname === itemPath &&
+                                location.search === `?${itemQuery}`
+                              : itemPath === ROUTE_PATHS.ADMISSION_CONFIRMATION
+                                ? isActive && !isDefectsRoute
+                                : isActive;
+                            return cn(
+                              'group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all',
+                              effectiveActive
+                                ? 'bg-gradient-to-r from-teal-600 to-teal-500 text-white shadow-sm'
+                                : 'text-slate-300 hover:bg-white/10 hover:text-white',
+                              collapsed && 'justify-center px-2',
+                            );
+                          }}
+                        >
+                          <Icon className="h-4 w-4 shrink-0 opacity-90" aria-hidden="true" />
+                          {!collapsed && <span className="truncate">{item.label}</span>}
+                        </NavLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        {!collapsed && (
-          <div className="rounded-md bg-white/5 px-3 py-2 text-xs text-slate-300">
-            <p className="font-medium text-white">
-              Active Stream: {activeStreamLabel}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] text-slate-400">
+      {/* Active Cycle Footer */}
+      {!collapsed && (
+        <div className="border-t border-white/10 p-3">
+          <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <p className="font-semibold text-white">
+                {activeStreamLabel} Stream Active
+              </p>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-slate-300/80">
               {activeAdmissionCycle
                 ? activeAdmissionCycle.name
-                : activeAdmissionType?.name ?? 'Centralised Platform'}
+                : activeAdmissionType?.name ?? 'Centralised Admission Platform'}
             </p>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-slate-100/70">
       {/* Desktop sidebar */}
       <aside
         className={cn(
           'sticky top-0 hidden h-screen shrink-0 transition-all duration-200 lg:block',
-          collapsed ? 'w-[72px]' : 'w-64',
+          collapsed ? 'w-[74px]' : 'w-[272px]',
         )}
       >
         {sidebarContent}
@@ -558,46 +681,45 @@ export function AdminLayout() {
       {/* Mobile sidebar overlay */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 flex bg-slate-900/50 lg:hidden"
+          className="fixed inset-0 z-50 flex bg-slate-900/60 backdrop-blur-[2px] lg:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileOpen(false);
           }}
         >
-          <aside className="h-full w-64">{sidebarContent}</aside>
+          <aside className="h-full w-[272px]">{sidebarContent}</aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        {/* Sticky Glassmorphic Top Header */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/85 bg-white/90 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
-              className="rounded-md p-2 text-foreground-muted hover:bg-slate-100 hover:text-foreground lg:hidden"
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="text-sm font-medium text-foreground-muted">
-              {getBreadcrumbLabel(location.pathname, activeStreamLabel)}
+            <div className="flex min-w-0 items-center gap-1.5 text-xs sm:text-sm">
+              <span className="hidden truncate font-medium text-slate-400 sm:inline">
+                {crumbSection}
+              </span>
+              <span className="hidden text-slate-300 sm:inline">/</span>
+              <span className="truncate font-semibold text-slate-800">{crumbPage}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             {availableAdmissionTypes.length > 0 && (
               <div className="flex items-center gap-2">
-                <label
-                  htmlFor="header-admission-level-select"
-                  className="hidden text-xs font-semibold text-foreground-muted sm:inline"
-                >
-                  Level:
-                </label>
                 <select
                   id="header-admission-level-select"
                   aria-label="Select Admission Level"
                   value={activeAdmissionType?.publicId ?? ''}
                   onChange={(e) => handleStreamSelectChange(e.target.value)}
-                  className="h-8 rounded-md border border-primary/30 bg-primary/5 px-2.5 text-xs font-semibold text-primary shadow-sm focus:border-primary focus:outline-none"
+                  className="h-8 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-primary shadow-xs transition-colors hover:border-slate-300 focus:border-accent focus:bg-white focus:outline-none"
                 >
                   {availableAdmissionTypes.map((stream) => (
                     <option key={stream.publicId} value={stream.publicId}>
@@ -610,7 +732,7 @@ export function AdminLayout() {
                     aria-label="Admission Cycle"
                     value={activeAdmissionCycle?.publicId ?? ''}
                     onChange={(e) => switchAdmissionCycle(e.target.value)}
-                    className="hidden h-8 max-w-[160px] rounded-md border border-border bg-surface px-2 text-xs text-foreground focus:border-accent focus:outline-none md:block"
+                    className="hidden h-8 max-w-[160px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-accent focus:outline-none md:block"
                   >
                     {availableCycles.map((cycle) => (
                       <option key={cycle.publicId} value={cycle.publicId}>
@@ -623,57 +745,60 @@ export function AdminLayout() {
             )}
 
             {summary?.currentAcademicYear ? (
-              <Badge variant="accent" className="hidden sm:inline-flex">
-                AY: {summary.currentAcademicYear.name}
-              </Badge>
+              <span className="hidden items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800 sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-teal-500" />
+                AY {summary.currentAcademicYear.name}
+              </span>
             ) : (
-              <Badge variant="warning" className="hidden sm:inline-flex">
-                No Active Academic Year
-              </Badge>
+              <span className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800 sm:inline-flex">
+                No Active AY
+              </span>
             )}
 
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-md border border-border bg-surface px-2.5 py-1.5 text-left text-sm hover:bg-slate-50"
+                className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-left shadow-xs transition-all hover:border-slate-300 hover:bg-slate-50"
               >
-                <UserCircle2 className="h-5 w-5 text-primary" />
-                <div className="hidden max-w-[160px] sm:block">
-                  <p className="truncate text-xs font-semibold text-foreground">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-accent text-[11px] font-bold text-white">
+                  {getInitials(user?.fullName)}
+                </div>
+                <div className="hidden max-w-[150px] sm:block">
+                  <p className="truncate text-xs font-semibold text-slate-900">
                     {user?.fullName}
                   </p>
-                  <p className="truncate text-[11px] text-foreground-muted">
-                    {user?.roles[0]?.name || 'User'}
+                  <p className="truncate text-[10px] font-medium text-slate-500">
+                    {user?.roles[0]?.name || 'Administrator'}
                   </p>
                 </div>
               </button>
 
               {profileMenuOpen && (
                 <div
-                  className="absolute right-0 mt-1.5 w-52 rounded-md border border-border bg-surface py-1 shadow-panel"
+                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-panel"
                   onMouseLeave={() => setProfileMenuOpen(false)}
                 >
-                  <div className="border-b border-border px-3 py-2">
-                    <p className="truncate text-xs font-semibold text-foreground">
+                  <div className="border-b border-slate-100 bg-slate-50/70 px-3.5 py-2.5">
+                    <p className="truncate text-xs font-bold text-slate-900">
                       {user?.fullName}
                     </p>
-                    <p className="truncate text-xs text-foreground-muted">
+                    <p className="truncate text-[11px] text-slate-500">
                       {user?.email || user?.mobile}
                     </p>
                   </div>
                   <Link
                     to={ROUTE_PATHS.PROFILE}
                     onClick={() => setProfileMenuOpen(false)}
-                    className="flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-slate-50"
+                    className="flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    <UserCircle2 className="h-4 w-4 text-foreground-muted" />
+                    <UserCircle2 className="h-4 w-4 text-slate-400" />
                     My Profile &amp; Security
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-status-danger hover:bg-red-50"
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
                   >
                     <LogOut className="h-4 w-4" />
                     Sign Out
@@ -684,7 +809,7 @@ export function AdminLayout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="admin-shell mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet key={activeAdmissionType?.publicId ?? 'default'} />
         </main>
       </div>

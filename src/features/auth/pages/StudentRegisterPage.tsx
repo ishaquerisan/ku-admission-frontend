@@ -181,13 +181,13 @@ export function StudentRegisterPage() {
   }
 
   return (
-    <Card className="shadow-panel">
+    <Card className="rounded-2xl border-slate-200/80 shadow-xl shadow-slate-900/5">
       <CardContent className="p-6 sm:p-8">
         <div className="mb-5">
-          <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-accent/10 text-accent">
+          <div className="mb-3.5 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-teal-700 text-white shadow-sm">
             <UserPlus className="h-5 w-5" />
           </div>
-          <h2 className="text-xl font-semibold text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Student Primary Registration
           </h2>
           <p className="mt-1 text-sm text-foreground-muted">

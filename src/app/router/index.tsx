@@ -13,9 +13,11 @@ import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { ProfilePage } from '@/features/auth/pages/ProfilePage';
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { CollegePlaceholderPage } from '@/features/dashboard/pages/CollegePlaceholderPage';
 import { StudentDashboardPage } from '@/features/applications/pages/StudentDashboardPage';
 import { StudentApplicationWizardPage } from '@/features/applications/pages/StudentApplicationWizardPage';
+import { StudentOptionsIndexPage } from '@/features/applications/pages/StudentOptionsIndexPage';
+import { StudentRankListsPage } from '@/features/rank-lists/pages/StudentRankListsPage';
+import { StudentAllotmentPage } from '@/features/allotment/pages/StudentAllotmentPage';
 import { AdminApplicationsPage } from '@/features/applications/pages/AdminApplicationsPage';
 import { UsersPage } from '@/features/users/pages/UsersPage';
 import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
@@ -28,6 +30,7 @@ import { AuditLogsPage } from '@/features/audit-logs/pages/AuditLogsPage';
 import { UniversityProfilePage } from '@/features/universities/pages/UniversityProfilePage';
 import { CollegesPage } from '@/features/colleges/pages/CollegesPage';
 import { CollegeDetailsPage } from '@/features/colleges/pages/CollegeDetailsPage';
+import { CollegeStaffManagementPage } from '@/features/colleges/pages/CollegeStaffManagementPage';
 import { CollegeClassificationsPage } from '@/features/colleges/pages/CollegeClassificationsPage';
 import { ProgrammeCategoriesPage } from '@/features/courses/pages/ProgrammeCategoriesPage';
 import { CoursesPage } from '@/features/courses/pages/CoursesPage';
@@ -56,6 +59,14 @@ import { SeatMatrixWorkspacePage } from '@/features/reservation-seat-matrix/page
 // Level 7 — Rank List Generation & Publication
 import { RankListWorkspacePage } from '@/features/rank-lists/pages/RankListWorkspacePage';
 import { RankListDetailsPage } from '@/features/rank-lists/pages/RankListDetailsPage';
+// Level 8 — Preferences & Iterative Allotment (IGCVR)
+import { AllotmentWorkspacePage } from '@/features/allotment/pages/AllotmentWorkspacePage';
+import { AllotmentRunResultsPage } from '@/features/allotment/pages/AllotmentRunResultsPage';
+// Level 9 — Admission Confirmation, SBI e-Pay & Joining
+import { AdmissionConfirmationWorkspacePage } from '@/features/admission-confirmation/pages/AdmissionConfirmationWorkspacePage';
+// Level 10 — College Admission, Verification, Spot Admissions & Section Messaging
+import { CollegeDashboardPage } from '@/features/college-operations/pages/CollegeDashboardPage';
+import { CollegeOperationsWorkspacePage } from '@/features/college-operations/pages/CollegeOperationsWorkspacePage';
 
 export const router = createBrowserRouter([
   {
@@ -72,16 +83,34 @@ export const router = createBrowserRouter([
   {
     path: ROUTE_PATHS.COLLEGE_HOME,
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute allowedPortals={['college']}>
         <CollegeLayout />
       </ProtectedRoute>
     ),
-    children: [{ index: true, element: <CollegePlaceholderPage /> }],
+    children: [
+      { index: true, element: <CollegeDashboardPage /> },
+      {
+        path: 'operations',
+        element: <CollegeOperationsWorkspacePage />,
+      },
+      {
+        path: 'admission-confirmation',
+        element: <AdmissionConfirmationWorkspacePage />,
+      },
+      {
+        path: 'staff',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.COLLEGE_STAFF_MANAGE}>
+            <CollegeStaffManagementPage />
+          </ProtectedRoute>
+        ),
+      },
+    ],
   },
   {
     path: ROUTE_PATHS.STUDENT_HOME,
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute allowedPortals={['student']}>
         <StudentLayout />
       </ProtectedRoute>
     ),
@@ -90,6 +119,18 @@ export const router = createBrowserRouter([
       {
         path: 'eligible-courses',
         element: <StudentFindEligibleCoursesPage />,
+      },
+      {
+        path: 'options-index-marks',
+        element: <StudentOptionsIndexPage />,
+      },
+      {
+        path: 'rank-lists',
+        element: <StudentRankListsPage />,
+      },
+      {
+        path: 'allotment',
+        element: <StudentAllotmentPage />,
       },
       {
         path: 'applications/:applicationPublicId',
@@ -104,7 +145,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute allowedPortals={['admin']}>
         <AdminLayout />
       </ProtectedRoute>
     ),
@@ -387,6 +428,41 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredPermission={PERMISSIONS.RANK_LIST_VIEW}>
             <RankListDetailsPage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 8 — Preferences & Iterative Allotment (IGCVR)
+      {
+        path: 'allotment',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.ALLOTMENT_RUN_VIEW}>
+            <AllotmentWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'allotment-runs/:runPublicId',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.ALLOTMENT_RESULT_VIEW}>
+            <AllotmentRunResultsPage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 9 — Admission Confirmation, SBI e-Pay & Joining
+      {
+        path: 'admission-confirmation',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.ADMISSION_CONFIRMATION_VIEW}>
+            <AdmissionConfirmationWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 10 — College Operations, Spot Admissions & Section Messaging
+      {
+        path: 'college-operations',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.COLLEGE_STUDENTS_VIEW}>
+            <CollegeOperationsWorkspacePage />
           </ProtectedRoute>
         ),
       },

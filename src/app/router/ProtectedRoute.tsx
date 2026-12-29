@@ -3,16 +3,22 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { ROUTE_PATHS } from './route-paths';
-import { hasPermission } from '@/lib/permissions';
+import {
+  getPortalHomePath,
+  getPortalKind,
+  hasPermission,
+} from '@/lib/permissions';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredPermission?: string;
+  allowedPortals?: Array<'admin' | 'college' | 'student'>;
 }
 
 export function ProtectedRoute({
   children,
   requiredPermission,
+  allowedPortals,
 }: ProtectedRouteProps) {
   const { user, isAuthenticated, isInitializing } = useAuth();
   const location = useLocation();
@@ -38,6 +44,13 @@ export function ProtectedRoute({
         state={{ from: location.pathname }}
       />
     );
+  }
+
+  if (allowedPortals && allowedPortals.length > 0) {
+    const portal = getPortalKind(user);
+    if (!allowedPortals.includes(portal)) {
+      return <Navigate to={getPortalHomePath(user)} replace />;
+    }
   }
 
   if (requiredPermission && !hasPermission(user, requiredPermission)) {

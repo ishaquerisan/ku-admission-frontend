@@ -1344,56 +1344,85 @@ export function StudentApplicationWizardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <Link
-            to="/student"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground-muted hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Student Dashboard
-          </Link>
-          <h1 className="mt-1 text-xl font-semibold text-foreground">
-            Application {app.applicationNumber}
-          </h1>
-          <p className="text-xs text-foreground-muted">
-            {app.academicYear?.name} · {app.applicationRouteCode} · Completion:{' '}
-            <strong>{app.completionPercentage}%</strong> · Last saved:{' '}
-            {formatDateTimeIST(app.updatedAt)}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant={isLocked ? 'accent' : 'warning'}>
-            {app.status.replace(/_/g, ' ')}
-          </Badge>
-          {isLocked && (
-            <Badge variant="default" className="gap-1">
-              <Lock className="h-3 w-3" /> Locked
-            </Badge>
-          )}
-        </div>
-      </div>
-
-      {/* Stepper */}
-      <div className="flex flex-wrap gap-1.5 rounded-lg border border-border bg-surface p-2">
-        {STEPS.map((s) => {
-          const sec = app.completeness.sections.find((x) => x.sectionCode === s.key);
-          return (
-            <button
-              key={s.key}
-              type="button"
-              onClick={() => setStep(s.key)}
-              className={
-                step === s.key
-                  ? 'flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-white'
-                  : 'flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-foreground-muted hover:bg-slate-100 hover:text-foreground'
-              }
+      {/* Application Hero Header */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F2438] via-[#17324D] to-[#124559] p-5 text-white shadow-lg shadow-slate-900/10 sm:p-6">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#0F8B8D]/25 blur-3xl" />
+        <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div className="space-y-1.5">
+            <Link
+              to="/student"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-teal-100 ring-1 ring-white/15 transition hover:bg-white/20"
             >
-              {sec?.completed && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />}
-              {s.label}
-            </button>
-          );
-        })}
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Student Dashboard
+            </Link>
+            <h1 className="pt-0.5 text-xl font-bold tracking-tight sm:text-2xl">
+              Application {app.applicationNumber}
+            </h1>
+            <p className="text-xs text-slate-200/85">
+              {app.academicYear?.name} · {app.applicationRouteCode} · Last saved:{' '}
+              {formatDateTimeIST(app.updatedAt)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white ring-1 ring-white/25">
+              {app.status.replace(/_/g, ' ')}
+            </span>
+            {isLocked && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-100 ring-1 ring-amber-300/30">
+                <Lock className="h-3 w-3" /> Locked
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Completion Progress Bar */}
+        <div className="relative mt-4 space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-slate-200/90">Application Progress</span>
+            <span className="font-bold tabular-nums text-teal-200">
+              {app.completionPercentage}%
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-white/15">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-teal-300 via-emerald-300 to-teal-400 transition-all duration-500"
+              style={{ width: `${Math.min(100, Math.max(0, app.completionPercentage))}%` }}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Stepper (Horizontal scroll on mobile, wrapped pills on desktop) */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-sm">
+        <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+          {STEPS.map((s) => {
+            const sec = app.completeness.sections.find((x) => x.sectionCode === s.key);
+            const isActive = step === s.key;
+            const isDone = Boolean(sec?.completed);
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setStep(s.key)}
+                className={
+                  isActive
+                    ? 'flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#17324D] to-[#0F8B8D] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition'
+                    : isDone
+                      ? 'flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2 text-xs font-medium text-emerald-900 transition hover:bg-emerald-100/70'
+                      : 'flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-foreground'
+                }
+              >
+                {isDone && (
+                  <CheckCircle2
+                    className={`h-3.5 w-3.5 ${isActive ? 'text-teal-200' : 'text-emerald-600'}`}
+                  />
+                )}
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Step 1: Personal */}

@@ -102,6 +102,13 @@ export function AdmissionContextProvider({ children }: { children: React.ReactNo
     queryClient.invalidateQueries({ queryKey: ['rank-list-policies'] });
     queryClient.invalidateQueries({ queryKey: ['rank-list-batches'] });
     queryClient.invalidateQueries({ queryKey: ['rank-lists'] });
+    queryClient.invalidateQueries({ queryKey: ['allotment-rounds'] });
+    queryClient.invalidateQueries({ queryKey: ['allotment-runs'] });
+    queryClient.invalidateQueries({ queryKey: ['admission-confirmation-students'] });
+    queryClient.invalidateQueries({ queryKey: ['admission-fee-schedules'] });
+    queryClient.invalidateQueries({ queryKey: ['admission-payments-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['college-operations'] });
+    queryClient.invalidateQueries({ queryKey: ['college-ops'] });
   }, [queryClient]);
 
   // Keep Axios X-Admission-Type-Id / X-Admission-Cycle-Id headers synchronized

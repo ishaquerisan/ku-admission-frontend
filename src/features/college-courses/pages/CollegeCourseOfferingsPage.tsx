@@ -37,6 +37,8 @@ export function CollegeCourseOfferingsPage() {
 
   const [page, setPage] = React.useState(1);
   const [yearFilter, setYearFilter] = React.useState('');
+  const [collegeFilter, setCollegeFilter] = React.useState('');
+  const [courseFilter, setCourseFilter] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('');
   const [approvalFilter, setApprovalFilter] = React.useState('');
   const [wizardOpen, setWizardOpen] = React.useState(false);
@@ -74,20 +76,25 @@ export function CollegeCourseOfferingsPage() {
   });
   const collegesQuery = useQuery({
     queryKey: ['colleges', 'all'],
-    queryFn: () => collegesApi.list({ page: 1, limit: 100 }),
+    queryFn: () => collegesApi.list({ page: 1, limit: 200 }),
   });
   const coursesQuery = useQuery({
     queryKey: ['courses', 'all'],
-    queryFn: () => coursesApi.list({ page: 1, limit: 100 }),
+    queryFn: () => coursesApi.list({ page: 1, limit: 200 }),
   });
 
   const offeringsQuery = useQuery({
-    queryKey: ['offerings', { page, yearFilter, statusFilter, approvalFilter }],
+    queryKey: [
+      'offerings',
+      { page, yearFilter, collegeFilter, courseFilter, statusFilter, approvalFilter },
+    ],
     queryFn: () =>
       collegeCoursesApi.listOfferings({
         page,
         limit: 15,
         academicYearPublicId: yearFilter || undefined,
+        collegePublicId: collegeFilter || undefined,
+        coursePublicId: courseFilter || undefined,
         offeringStatus: statusFilter || undefined,
         approvalStatus: approvalFilter || undefined,
       }),
@@ -95,7 +102,7 @@ export function CollegeCourseOfferingsPage() {
 
   React.useEffect(() => {
     setSelectedIds([]);
-  }, [page, yearFilter, statusFilter, approvalFilter]);
+  }, [page, yearFilter, collegeFilter, courseFilter, statusFilter, approvalFilter]);
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -257,6 +264,38 @@ export function CollegeCourseOfferingsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
           <div className="flex flex-wrap gap-3">
             <select
+              value={collegeFilter}
+              onChange={(e) => {
+                setCollegeFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 max-w-[260px] rounded-md border border-border bg-surface px-3 text-sm"
+            >
+              <option value="">All Colleges</option>
+              {(collegesQuery.data?.items || []).map((c) => (
+                <option key={c.publicId} value={c.publicId}>
+                  {c.collegeCode} — {c.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={courseFilter}
+              onChange={(e) => {
+                setCourseFilter(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 max-w-[260px] rounded-md border border-border bg-surface px-3 text-sm"
+            >
+              <option value="">All Courses</option>
+              {(coursesQuery.data?.items || []).map((c) => (
+                <option key={c.publicId} value={c.publicId}>
+                  {c.programmeCode} — {c.programmeName}
+                </option>
+              ))}
+            </select>
+
+            <select
               value={yearFilter}
               onChange={(e) => {
                 setYearFilter(e.target.value);
@@ -301,6 +340,23 @@ export function CollegeCourseOfferingsPage() {
               <option value="PENDING">Approval: Pending</option>
               <option value="REJECTED">Approval: Rejected</option>
             </select>
+
+            {(collegeFilter || courseFilter || yearFilter || statusFilter || approvalFilter) && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setCollegeFilter('');
+                  setCourseFilter('');
+                  setYearFilter('');
+                  setStatusFilter('');
+                  setApprovalFilter('');
+                  setPage(1);
+                }}
+              >
+                Clear
+              </Button>
+            )}
           </div>
 
           {canUpdate && selectedIds.length > 0 && (

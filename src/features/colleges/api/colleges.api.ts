@@ -104,8 +104,37 @@ export const collegesApi = {
     const res = await apiClient.get<ApiSuccessResponse<CollegeStaffItem[]>>(`/colleges/${publicId}/staff`);
     return res.data.data;
   },
-  async assignStaff(publicId: string, staff: Array<{ userPublicId: string; isPrimary?: boolean }>): Promise<CollegeStaffItem[]> {
-    const res = await apiClient.put<ApiSuccessResponse<CollegeStaffItem[]>>(`/colleges/${publicId}/staff`, { staff });
+  async createStaff(
+    publicId: string,
+    payload: { fullName: string; email: string; mobile?: string; password: string },
+  ): Promise<CollegeStaffItem[]> {
+    const res = await apiClient.post<ApiSuccessResponse<CollegeStaffItem[]>>(
+      `/colleges/${publicId}/staff`,
+      payload,
+    );
+    return res.data.data;
+  },
+  async updateStaff(
+    publicId: string,
+    userPublicId: string,
+    payload: {
+      fullName?: string;
+      email?: string;
+      mobile?: string;
+      password?: string;
+      status?: 'ACTIVE' | 'INACTIVE';
+    },
+  ): Promise<CollegeStaffItem[]> {
+    const res = await apiClient.patch<ApiSuccessResponse<CollegeStaffItem[]>>(
+      `/colleges/${publicId}/staff/${userPublicId}`,
+      payload,
+    );
+    return res.data.data;
+  },
+  async removeStaff(publicId: string, userPublicId: string): Promise<CollegeStaffItem[]> {
+    const res = await apiClient.delete<ApiSuccessResponse<CollegeStaffItem[]>>(
+      `/colleges/${publicId}/staff/${userPublicId}`,
+    );
     return res.data.data;
   },
 

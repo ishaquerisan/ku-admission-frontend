@@ -6,7 +6,13 @@ import { Eye, EyeOff, Lock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { ROUTE_PATHS } from '@/app/router/route-paths';
-import { getPortalKind } from '@/lib/permissions';
+import { PERMISSIONS } from '@/constants/permissions';
+import {
+  getPortalHomePath,
+  getPortalKind,
+  hasPermission,
+  isPathAllowedForPortal,
+} from '@/lib/permissions';
 import { extractErrorMessage } from '@/lib/utils';
 import { loginSchema, type LoginFormValues } from '../schemas/auth.schema';
 import { Button } from '@/components/ui/Button';
@@ -33,32 +39,34 @@ export function LoginPage() {
     try {
       const user = await login(values);
       toast.success(`Welcome back, ${user.fullName}`);
+      const portal = getPortalKind(user);
       const from = (location.state as { from?: string } | null)?.from;
-      if (from && from !== ROUTE_PATHS.LOGIN) {
+      const canAccessFrom =
+        Boolean(from) &&
+        from !== ROUTE_PATHS.LOGIN &&
+        isPathAllowedForPortal(from!, portal) &&
+        !(
+          from === `${ROUTE_PATHS.COLLEGE_HOME}/staff` &&
+          !hasPermission(user, PERMISSIONS.COLLEGE_STAFF_MANAGE)
+        );
+      if (canAccessFrom && from) {
         navigate(from, { replace: true });
         return;
       }
-      const portal = getPortalKind(user);
-      if (portal === 'college') {
-        navigate(ROUTE_PATHS.COLLEGE_HOME, { replace: true });
-      } else if (portal === 'student') {
-        navigate(ROUTE_PATHS.STUDENT_HOME, { replace: true });
-      } else {
-        navigate(ROUTE_PATHS.DASHBOARD, { replace: true });
-      }
+      navigate(getPortalHomePath(user), { replace: true });
     } catch (error) {
       setSubmitError(extractErrorMessage(error, 'Invalid credentials.'));
     }
   };
 
   return (
-    <Card className="shadow-panel">
+    <Card className="rounded-2xl border-slate-200/80 shadow-xl shadow-slate-900/5">
       <CardContent className="p-6 sm:p-8">
         <div className="mb-6">
-          <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <div className="mb-3.5 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent text-white shadow-sm">
             <Lock className="h-5 w-5" />
           </div>
-          <h2 className="text-xl font-semibold text-foreground">
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">
             Sign in to Portal
           </h2>
           <p className="mt-1 text-sm text-foreground-muted">
