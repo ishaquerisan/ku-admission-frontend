@@ -53,6 +53,9 @@ import { StreamRankingPoliciesPage } from '@/features/admissions-platform/pages/
 // Level 6 — Reservation Policies & Automatic Seat Matrix
 import { ReservationPoliciesPage } from '@/features/reservation-seat-matrix/pages/ReservationPoliciesPage';
 import { SeatMatrixWorkspacePage } from '@/features/reservation-seat-matrix/pages/SeatMatrixWorkspacePage';
+// Level 7 — Rank List Generation & Publication
+import { RankListWorkspacePage } from '@/features/rank-lists/pages/RankListWorkspacePage';
+import { RankListDetailsPage } from '@/features/rank-lists/pages/RankListDetailsPage';
 
 export const router = createBrowserRouter([
   {
@@ -367,6 +370,23 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredPermission={PERMISSIONS.SEAT_MATRIX_VIEW}>
             <SeatMatrixWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 7 — Rank List Generation & Publication
+      {
+        path: 'rank-lists',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.RANK_LIST_VIEW}>
+            <RankListWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'rank-lists/:rankListPublicId',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.RANK_LIST_VIEW}>
+            <RankListDetailsPage />
           </ProtectedRoute>
         ),
       },

@@ -22,7 +22,6 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
-  SlidersHorizontal,
   Tags,
   UserCircle2,
   Users,
@@ -212,12 +211,6 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           icon: ListChecks,
           permission: PERMISSIONS.COURSE_EVALUATIONS_READ,
         },
-        {
-          label: `${label} Ranking Policies`,
-          to: ROUTE_PATHS.STREAM_RANKING_POLICIES,
-          icon: SlidersHorizontal,
-          permission: PERMISSIONS.RANKING_POLICIES_READ,
-        },
       ],
     },
     {
@@ -229,6 +222,12 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           to: ROUTE_PATHS.SEAT_MATRIX_WORKSPACE,
           icon: Layers,
           permission: PERMISSIONS.SEAT_MATRIX_VIEW,
+        },
+        {
+          label: `${label} Rank Lists & Publication`,
+          to: ROUTE_PATHS.RANK_LISTS,
+          icon: ListChecks,
+          permission: PERMISSIONS.RANK_LIST_VIEW,
         },
       ],
     },
@@ -325,10 +324,10 @@ function getBreadcrumbLabel(pathname: string, streamLabel: string): string {
     return `${streamLabel} Eligibility & Index / Course Index Rules`;
   if (pathname.startsWith('/course-evaluations'))
     return `${streamLabel} Eligibility & Index / Index Calculation`;
-  if (pathname.startsWith('/ranking-policies'))
-    return `${streamLabel} Eligibility & Index / Ranking Policies`;
   if (pathname.startsWith('/seat-matrix'))
     return `${streamLabel} Seat Matrix / Seat Matrix Generation`;
+  if (pathname.startsWith('/rank-lists'))
+    return `${streamLabel} Rank Lists / Generation & Publication`;
   if (pathname.startsWith('/education-boards')) return `${streamLabel} Qualification / Education Boards`;
   if (pathname.startsWith('/academic-streams')) return `${streamLabel} Qualification / Streams`;
   if (pathname.startsWith('/academic-subjects')) return `${streamLabel} Qualification / Subjects`;

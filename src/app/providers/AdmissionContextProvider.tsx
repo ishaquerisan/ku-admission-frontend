@@ -99,6 +99,9 @@ export function AdmissionContextProvider({ children }: { children: React.ReactNo
     queryClient.invalidateQueries({ queryKey: ['reservation-policy-sets'] });
     queryClient.invalidateQueries({ queryKey: ['seat-matrix-batches'] });
     queryClient.invalidateQueries({ queryKey: ['seat-matrices'] });
+    queryClient.invalidateQueries({ queryKey: ['rank-list-policies'] });
+    queryClient.invalidateQueries({ queryKey: ['rank-list-batches'] });
+    queryClient.invalidateQueries({ queryKey: ['rank-lists'] });
   }, [queryClient]);
 
   // Keep Axios X-Admission-Type-Id / X-Admission-Cycle-Id headers synchronized

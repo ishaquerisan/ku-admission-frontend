@@ -45,6 +45,9 @@ export const ROUTE_PATHS = {
   // Level 6 — Reservation Policies & Automatic Seat Matrix
   RESERVATION_POLICIES: '/reservation-policies',
   SEAT_MATRIX_WORKSPACE: '/seat-matrix',
+  // Level 7 — Rank List Generation & Publication
+  RANK_LISTS: '/rank-lists',
+  RANK_LIST_DETAILS: '/rank-lists/:rankListPublicId',
   // Portals
   COLLEGE_HOME: '/college',
   STUDENT_HOME: '/student',
