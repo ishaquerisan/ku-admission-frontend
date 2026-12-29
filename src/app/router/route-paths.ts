@@ -39,6 +39,12 @@ export const ROUTE_PATHS = {
   COURSE_ELIGIBILITY_RULES: '/course-eligibility-rules',
   INDEX_CALCULATION_RULES: '/index-calculation-rules',
   COURSE_EVALUATIONS: '/course-evaluations',
+  // Level 5.5 — Common Multi-Admission Platform
+  MULTI_ADMISSION_SETUP: '/multi-admission-setup',
+  STREAM_RANKING_POLICIES: '/ranking-policies',
+  // Level 6 — Reservation Policies & Automatic Seat Matrix
+  RESERVATION_POLICIES: '/reservation-policies',
+  SEAT_MATRIX_WORKSPACE: '/seat-matrix',
   // Portals
   COLLEGE_HOME: '/college',
   STUDENT_HOME: '/student',

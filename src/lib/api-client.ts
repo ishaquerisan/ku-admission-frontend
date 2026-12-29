@@ -7,9 +7,25 @@ const API_BASE_URL =
 
 let inMemoryAccessToken: string | null = null;
 let onUnauthorizedCallback: (() => void) | null = null;
+let activeAdmissionTypePublicId: string | null =
+  typeof window !== 'undefined'
+    ? sessionStorage.getItem('ku_active_admission_type_id')
+    : null;
+let activeAdmissionCyclePublicId: string | null =
+  typeof window !== 'undefined'
+    ? sessionStorage.getItem('ku_active_admission_cycle_id')
+    : null;
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
+}
+
+export function setActiveAdmissionContext(
+  typePublicId: string | null,
+  cyclePublicId: string | null,
+): void {
+  activeAdmissionTypePublicId = typePublicId || null;
+  activeAdmissionCyclePublicId = cyclePublicId || null;
 }
 
 export function getAccessToken(): string | null {
@@ -32,6 +48,18 @@ export const apiClient = axios.create({
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   if (inMemoryAccessToken && config.headers) {
     config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
+  }
+  if (config.headers) {
+    if (activeAdmissionTypePublicId) {
+      config.headers['X-Admission-Type-Id'] = activeAdmissionTypePublicId;
+    } else {
+      delete config.headers['X-Admission-Type-Id'];
+    }
+    if (activeAdmissionCyclePublicId) {
+      config.headers['X-Admission-Cycle-Id'] = activeAdmissionCyclePublicId;
+    } else {
+      delete config.headers['X-Admission-Cycle-Id'];
+    }
   }
   return config;
 });

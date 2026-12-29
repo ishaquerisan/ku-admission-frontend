@@ -24,6 +24,8 @@ export interface CollegeCourseOfferingItem {
   publicId: string;
   offeringStatus: 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'DISCONTINUED' | 'PENDING_APPROVAL';
   capParticipation: boolean;
+  isSelfFinancing?: boolean;
+  sanctionedSeats?: number | null;
   affiliationRequired: boolean;
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
   remarks: string | null;

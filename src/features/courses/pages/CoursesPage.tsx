@@ -9,6 +9,7 @@ import {
   type ProgrammeLevel,
 } from '../api/courses.api';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { useAdmissionContext } from '@/app/providers/AdmissionContextProvider';
 import { PERMISSIONS } from '@/constants/permissions';
 import { hasPermission } from '@/lib/permissions';
 import { extractErrorMessage } from '@/lib/utils';
@@ -67,6 +68,16 @@ const EMPTY_COURSE_FORM: CourseFormState = {
 
 export function CoursesPage() {
   const { user } = useAuth();
+  const { activeAdmissionType } = useAdmissionContext();
+  const activeStreamCode = (activeAdmissionType?.code ?? 'UG').toUpperCase();
+  const defaultLevelForStream: ProgrammeLevel =
+    activeStreamCode === 'PG' || activeStreamCode === 'PG_DEPT'
+      ? 'PG'
+      : activeStreamCode === 'DIPLOMA'
+        ? 'DIPLOMA'
+        : activeStreamCode === 'INTEGRATED'
+          ? 'INTEGRATED'
+          : 'UG';
   const queryClient = useQueryClient();
   const canCreate = hasPermission(user, PERMISSIONS.COURSES_CREATE);
   const canUpdate = hasPermission(user, PERMISSIONS.COURSES_UPDATE);
@@ -90,7 +101,7 @@ export function CoursesPage() {
   });
 
   const coursesQuery = useQuery({
-    queryKey: ['courses', { page, search, categoryFilter, statusFilter }],
+    queryKey: ['courses', activeAdmissionType?.publicId, { page, search, categoryFilter, statusFilter }],
     queryFn: () =>
       coursesApi.list({
         page,
@@ -210,18 +221,23 @@ export function CoursesPage() {
   return (
     <div>
       <PageHeader
-        title="Courses / Programmes"
-        description="Manage FYUGP and university programmes, categories, duration, and admission metadata."
+        title={`${activeStreamCode} Courses / Programmes`}
+        description={`Manage ${activeAdmissionType?.name ?? activeStreamCode} programmes, categories, duration, and admission metadata.`}
         actions={
           canCreate && (
             <Button
               onClick={() => {
-                setForm(EMPTY_COURSE_FORM);
+                setForm({
+                  ...EMPTY_COURSE_FORM,
+                  programmeLevel: defaultLevelForStream,
+                  durationYears: defaultLevelForStream === 'PG' ? 2 : 4,
+                  durationSemesters: defaultLevelForStream === 'PG' ? 4 : 8,
+                });
                 setCreateOpen(true);
               }}
             >
               <Plus className="h-4 w-4" />
-              Add Programme
+              Add {activeStreamCode} Programme
             </Button>
           )
         }

@@ -47,6 +47,12 @@ import { IndexCalculationRulesPage } from '@/features/eligibility-index/pages/In
 import { CourseEvaluationsPage } from '@/features/eligibility-index/pages/CourseEvaluationsPage';
 import { StudentEligibilityPreviewPage } from '@/features/eligibility-index/pages/StudentEligibilityPreviewPage';
 import { StudentFindEligibleCoursesPage } from '@/features/eligibility-index/pages/StudentFindEligibleCoursesPage';
+// Level 5.5 — Common Multi-Admission Platform
+import { MultiAdmissionSetupPage } from '@/features/admissions-platform/pages/MultiAdmissionSetupPage';
+import { StreamRankingPoliciesPage } from '@/features/admissions-platform/pages/StreamRankingPoliciesPage';
+// Level 6 — Reservation Policies & Automatic Seat Matrix
+import { ReservationPoliciesPage } from '@/features/reservation-seat-matrix/pages/ReservationPoliciesPage';
+import { SeatMatrixWorkspacePage } from '@/features/reservation-seat-matrix/pages/SeatMatrixWorkspacePage';
 
 export const router = createBrowserRouter([
   {
@@ -327,6 +333,40 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredPermission={PERMISSIONS.COURSE_EVALUATIONS_READ}>
             <CourseEvaluationsPage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 5.5 — Common Multi-Admission Platform
+      {
+        path: 'multi-admission-setup',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.ADMISSION_TYPES_READ}>
+            <MultiAdmissionSetupPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'ranking-policies',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.RANKING_POLICIES_READ}>
+            <StreamRankingPoliciesPage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 6 — Reservation Policies & Automatic Seat Matrix
+      {
+        path: 'reservation-policies',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.RESERVATION_POLICY_VIEW}>
+            <ReservationPoliciesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'seat-matrix',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.SEAT_MATRIX_VIEW}>
+            <SeatMatrixWorkspacePage />
           </ProtectedRoute>
         ),
       },

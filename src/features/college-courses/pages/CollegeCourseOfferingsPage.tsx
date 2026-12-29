@@ -51,6 +51,8 @@ export function CollegeCourseOfferingsPage() {
     React.useState<CollegeCourseOfferingItem | null>(null);
   const [editForm, setEditForm] = React.useState({
     capParticipation: true,
+    isSelfFinancing: false,
+    sanctionedSeats: '',
     offeringStatus: 'ACTIVE' as CollegeCourseOfferingItem['offeringStatus'],
     approvalStatus: 'APPROVED' as CollegeCourseOfferingItem['approvalStatus'],
     remarks: '',
@@ -61,6 +63,8 @@ export function CollegeCourseOfferingsPage() {
     collegePublicId: '',
     coursePublicId: '',
     capParticipation: true,
+    isSelfFinancing: false,
+    sanctionedSeats: '',
     offeringStatus: 'ACTIVE',
   });
 
@@ -100,6 +104,8 @@ export function CollegeCourseOfferingsPage() {
         collegePublicId: form.collegePublicId,
         coursePublicId: form.coursePublicId,
         capParticipation: form.capParticipation,
+        isSelfFinancing: form.isSelfFinancing,
+        sanctionedSeats: form.sanctionedSeats ? Number(form.sanctionedSeats) : undefined,
         offeringStatus: form.offeringStatus,
       }),
     onSuccess: () => {
@@ -115,6 +121,8 @@ export function CollegeCourseOfferingsPage() {
       if (!editingOffering) return;
       return collegeCoursesApi.updateOffering(editingOffering.publicId, {
         capParticipation: editForm.capParticipation,
+        isSelfFinancing: editForm.isSelfFinancing,
+        sanctionedSeats: editForm.sanctionedSeats ? Number(editForm.sanctionedSeats) : undefined,
         offeringStatus: editForm.offeringStatus,
         approvalStatus: editForm.approvalStatus,
         remarks: editForm.remarks,
@@ -157,6 +165,8 @@ export function CollegeCourseOfferingsPage() {
     setEditingOffering(offering);
     setEditForm({
       capParticipation: offering.capParticipation,
+      isSelfFinancing: Boolean(offering.isSelfFinancing),
+      sanctionedSeats: offering.sanctionedSeats ? String(offering.sanctionedSeats) : '',
       offeringStatus: offering.offeringStatus,
       approvalStatus: offering.approvalStatus,
       remarks: offering.remarks || '',
@@ -337,6 +347,8 @@ export function CollegeCourseOfferingsPage() {
                     )}
                     <th className="px-4 py-3">College</th>
                     <th className="px-4 py-3">Programme</th>
+                    <th className="px-4 py-3">Course Type</th>
+                    <th className="px-4 py-3">Seats</th>
                     <th className="px-4 py-3">Academic Year</th>
                     <th className="px-4 py-3">Status &amp; Approval</th>
                     {canUpdate && <th className="px-4 py-3 text-right">Actions</th>}
@@ -372,6 +384,18 @@ export function CollegeCourseOfferingsPage() {
                           <p className="font-mono text-xs text-foreground-muted">
                             {o.course?.programmeCode}
                           </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge variant={o.isSelfFinancing ? 'accent' : 'primary'}>
+                            {o.isSelfFinancing ? 'Self-Financing' : 'Govt / Aided'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs font-semibold">
+                          {o.sanctionedSeats ? (
+                            `${o.sanctionedSeats} seats`
+                          ) : (
+                            <span className="text-foreground-muted">Not set</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-xs">{o.academicYear?.name}</td>
                         <td className="px-4 py-3">
@@ -516,8 +540,31 @@ export function CollegeCourseOfferingsPage() {
             ))}
           </Select>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="4. Course Type"
+              value={form.isSelfFinancing ? 'SF' : 'REGULAR'}
+              onChange={(e) =>
+                setForm({ ...form, isSelfFinancing: e.target.value === 'SF' })
+              }
+            >
+              <option value="REGULAR">Government / Aided (Regular)</option>
+              <option value="SF">Self-Financing</option>
+            </Select>
+
+            <Input
+              label="5. Course Seats (Total Approved)"
+              type="number"
+              min={1}
+              placeholder="e.g., 50"
+              value={form.sanctionedSeats}
+              onChange={(e) => setForm({ ...form, sanctionedSeats: e.target.value })}
+              required
+            />
+          </div>
+
           <Select
-            label="4. Initial Offering Status"
+            label="6. Initial Offering Status"
             value={form.offeringStatus}
             onChange={(e) => setForm({ ...form, offeringStatus: e.target.value })}
           >
@@ -568,6 +615,28 @@ export function CollegeCourseOfferingsPage() {
           className="space-y-4"
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Select
+              label="Course Type"
+              value={editForm.isSelfFinancing ? 'SF' : 'REGULAR'}
+              onChange={(e) =>
+                setEditForm({ ...editForm, isSelfFinancing: e.target.value === 'SF' })
+              }
+            >
+              <option value="REGULAR">Government / Aided (Regular)</option>
+              <option value="SF">Self-Financing</option>
+            </Select>
+
+            <Input
+              label="Course Seats (Total Approved)"
+              type="number"
+              min={1}
+              placeholder="e.g., 50"
+              value={editForm.sanctionedSeats}
+              onChange={(e) =>
+                setEditForm({ ...editForm, sanctionedSeats: e.target.value })
+              }
+            />
+
             <Select
               label="Offering Status"
               value={editForm.offeringStatus}

@@ -2,17 +2,22 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
+  BookOpen,
+  Building2,
+  Calculator,
   CalendarRange,
   CheckCircle2,
+  FileText,
+  Link2,
   ScrollText,
-  Settings,
   ShieldCheck,
-  UserCheck,
+  SlidersHorizontal,
   Users,
-  AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { useAdmissionContext } from '@/app/providers/AdmissionContextProvider';
 import { ROUTE_PATHS } from '@/app/router/route-paths';
 import { PERMISSIONS } from '@/constants/permissions';
 import { hasPermission } from '@/lib/permissions';
@@ -33,9 +38,13 @@ import { Skeleton } from '@/components/ui/Skeleton';
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { activeAdmissionType, activeAdmissionCycle } = useAdmissionContext();
+
+  const streamCode = activeAdmissionType?.code ?? 'UG';
+  const streamName = activeAdmissionType?.name ?? 'Undergraduate Admission';
 
   const summaryQuery = useQuery({
-    queryKey: ['dashboard', 'summary'],
+    queryKey: ['dashboard', 'summary', activeAdmissionType?.publicId],
     queryFn: dashboardApi.getSummary,
   });
 
@@ -51,43 +60,55 @@ export function DashboardPage() {
   });
 
   const summary = summaryQuery.data;
+  const sm = summary?.streamMetrics;
 
-  const quickActions = [
+  const streamQuickActions = [
     {
-      label: 'Manage Users',
-      description: 'Create accounts, update details, and assign roles.',
-      to: ROUTE_PATHS.USERS,
-      icon: Users,
-      permission: PERMISSIONS.USERS_READ,
+      label: `${streamCode} Courses / Programmes`,
+      description: `Manage ${streamName} programmes and course master.`,
+      to: ROUTE_PATHS.COURSES,
+      icon: BookOpen,
+      permission: PERMISSIONS.COURSES_READ,
     },
     {
-      label: 'Roles & Permissions',
-      description: 'Configure role templates and module permission matrices.',
-      to: ROUTE_PATHS.ROLES,
+      label: `${streamCode} College Offerings`,
+      description: `Map shared colleges to ${streamCode} programmes.`,
+      to: ROUTE_PATHS.COLLEGE_COURSE_OFFERINGS,
+      icon: Link2,
+      permission: PERMISSIONS.COLLEGE_COURSE_OFFERINGS_READ,
+    },
+    {
+      label: `${streamCode} Applications`,
+      description: `Monitor and manage ${streamCode} student applications.`,
+      to: ROUTE_PATHS.ADMIN_APPLICATIONS,
+      icon: FileText,
+      permission: PERMISSIONS.APPLICATIONS_READ,
+    },
+    {
+      label: `${streamCode} Eligibility & Index Rules`,
+      description: `Configure ${streamCode} eligibility conditions and index formulas.`,
+      to: ROUTE_PATHS.COURSE_ELIGIBILITY_RULES,
       icon: ShieldCheck,
-      permission: PERMISSIONS.ROLES_READ,
+      permission: PERMISSIONS.ELIGIBILITY_RULES_READ,
     },
     {
-      label: 'Academic Years',
-      description: 'Create, activate, close, or archive admission years.',
-      to: ROUTE_PATHS.ACADEMIC_YEARS,
-      icon: CalendarRange,
-      permission: PERMISSIONS.ACADEMIC_YEARS_READ,
-    },
-    {
-      label: 'System Settings',
-      description: 'Update university display info, helpdesk, and maintenance mode.',
-      to: ROUTE_PATHS.SYSTEM_SETTINGS,
-      icon: Settings,
-      permission: PERMISSIONS.SYSTEM_SETTINGS_READ,
+      label: `${streamCode} Ranking Policies`,
+      description: `Configure stream-specific ranking, bonus & tie-break policy.`,
+      to: ROUTE_PATHS.STREAM_RANKING_POLICIES,
+      icon: SlidersHorizontal,
+      permission: PERMISSIONS.RANKING_POLICIES_READ,
     },
   ].filter((a) => hasPermission(user, a.permission));
 
   return (
     <div>
       <PageHeader
-        title={`Welcome, ${user?.fullName || 'Administrator'}`}
-        description="Kannur University FYUGP Admission Portal — Level 1 Administrative Overview"
+        title={`${streamCode} — ${streamName}`}
+        description={
+          activeAdmissionCycle
+            ? `Active Cycle: ${activeAdmissionCycle.name} (${activeAdmissionCycle.code}) · All stream metrics and navigation below are scoped to ${streamCode}.`
+            : `Kannur University Centralised Admission Portal · All stream metrics and navigation below are scoped to ${streamCode}.`
+        }
         actions={
           <div className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-1.5 text-xs">
             {healthQuery.data?.status === 'ok' ? (
@@ -117,103 +138,211 @@ export function DashboardPage() {
           onRetry={() => summaryQuery.refetch()}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
-                  Total Users
-                </p>
-                <Users className="h-4 w-4 text-primary" />
-              </div>
-              {summaryQuery.isLoading ? (
-                <Skeleton className="mt-3 h-8 w-20" />
-              ) : (
-                <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-                  {formatNumber(summary?.totalUsers)}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-foreground-muted">
-                Registered administrative &amp; portal accounts
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
-                  Active Users
-                </p>
-                <UserCheck className="h-4 w-4 text-status-success" />
-              </div>
-              {summaryQuery.isLoading ? (
-                <Skeleton className="mt-3 h-8 w-20" />
-              ) : (
-                <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-                  {formatNumber(summary?.activeUsers)}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-foreground-muted">
-                Accounts currently enabled for sign-in
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
-                  Configured Roles
-                </p>
-                <ShieldCheck className="h-4 w-4 text-accent" />
-              </div>
-              {summaryQuery.isLoading ? (
-                <Skeleton className="mt-3 h-8 w-20" />
-              ) : (
-                <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-                  {formatNumber(summary?.configuredRoles)}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-foreground-muted">
-                Active role-based access profiles
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
-                  Current Academic Year
-                </p>
-                <CalendarRange className="h-4 w-4 text-secondaryAccent" />
-              </div>
-              {summaryQuery.isLoading ? (
-                <Skeleton className="mt-3 h-8 w-28" />
-              ) : summary?.currentAcademicYear ? (
-                <>
+        <>
+          {/* Stream-Scoped KPIs */}
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
+              {streamCode} Stream Overview (Isolated per Academic Level)
+            </h2>
+            <Badge variant="accent">{streamCode} Workspace</Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    {streamCode} Courses
+                  </p>
+                  <BookOpen className="h-4 w-4 text-primary" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-20" />
+                ) : (
                   <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
-                    {summary.currentAcademicYear.name}
+                    {formatNumber(sm?.coursesCount ?? 0)}
                   </p>
-                  <p className="mt-1 text-xs text-foreground-muted">
-                    {formatDateIST(summary.currentAcademicYear.startDate)} –{' '}
-                    {formatDateIST(summary.currentAcademicYear.endDate)}
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  Programmes configured under {streamCode}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    {streamCode} Offerings
                   </p>
-                </>
-              ) : (
-                <>
-                  <p className="mt-2 text-lg font-semibold text-status-warning">
-                    Not Configured
+                  <Link2 className="h-4 w-4 text-accent" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-20" />
+                ) : (
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(sm?.offeringsCount ?? 0)}
                   </p>
-                  <p className="mt-1 text-xs text-foreground-muted">
-                    Activate an academic year in setup
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  College-course offerings in {streamCode}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    {streamCode} Applications
                   </p>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+                  <FileText className="h-4 w-4 text-status-success" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-20" />
+                ) : (
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(sm?.applicationsCount ?? 0)}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  Student applications submitted in {streamCode}
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    {streamCode} Rules &amp; Policies
+                  </p>
+                  <Calculator className="h-4 w-4 text-secondaryAccent" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-24" />
+                ) : (
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(
+                      (sm?.eligibilityRulesCount ?? 0) + (sm?.indexRulesCount ?? 0),
+                    )}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  {sm?.eligibilityRulesCount ?? 0} eligibility · {sm?.indexRulesCount ?? 0} index ·{' '}
+                  {sm?.rankingPoliciesCount ?? 0} ranking
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Common Shared Platform KPIs */}
+          <div className="mb-2 mt-6 flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
+              Common Platform Masters (Shared across UG, PG, B.Ed &amp; PG Dept)
+            </h2>
+            <Badge variant="default">Shared Common Data</Badge>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    Affiliated Colleges
+                  </p>
+                  <Building2 className="h-4 w-4 text-primary" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-20" />
+                ) : (
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(summary?.totalColleges ?? 0)}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  Shared institution master across all streams
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    Total Users / Active
+                  </p>
+                  <Users className="h-4 w-4 text-status-success" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-24" />
+                ) : (
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(summary?.totalUsers)}{' '}
+                    <span className="text-sm font-normal text-foreground-muted">
+                      / {formatNumber(summary?.activeUsers)}
+                    </span>
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  Single login &amp; RBAC directory
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    Configured Roles
+                  </p>
+                  <ShieldCheck className="h-4 w-4 text-accent" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-20" />
+                ) : (
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(summary?.configuredRoles)}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-foreground-muted">
+                  Active role-based access profiles
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground-muted">
+                    Current Academic Year
+                  </p>
+                  <CalendarRange className="h-4 w-4 text-secondaryAccent" />
+                </div>
+                {summaryQuery.isLoading ? (
+                  <Skeleton className="mt-3 h-8 w-28" />
+                ) : summary?.currentAcademicYear ? (
+                  <>
+                    <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                      {summary.currentAcademicYear.name}
+                    </p>
+                    <p className="mt-1 text-xs text-foreground-muted">
+                      {formatDateIST(summary.currentAcademicYear.startDate)} –{' '}
+                      {formatDateIST(summary.currentAcademicYear.endDate)}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-2 text-lg font-semibold text-status-warning">
+                      Not Configured
+                    </p>
+                    <p className="mt-1 text-xs text-foreground-muted">
+                      Activate an academic year in setup
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </>
       )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -254,7 +383,7 @@ export function DashboardPage() {
               <EmptyState
                 icon={<ScrollText className="h-5 w-5" />}
                 title="No administrative activity yet"
-                description="Audit entries will appear here as administrators sign in and manage users, roles, academic years, and system settings."
+                description="Audit entries will appear here as administrators manage streams, courses, applications, and rules."
               />
             ) : (
               <ul className="divide-y divide-border">
@@ -295,19 +424,19 @@ export function DashboardPage() {
 
         <Card className="lg:col-span-5">
           <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
+            <CardTitle>{streamCode} Quick Actions</CardTitle>
             <CardDescription>
-              Direct shortcuts to authorized Level 1 administrative modules.
+              Direct shortcuts for the active {streamName} workspace.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5">
-            {quickActions.length === 0 ? (
+            {streamQuickActions.length === 0 ? (
               <EmptyState
                 title="No shortcuts available"
                 description="Your current role has read-only overview access."
               />
             ) : (
-              quickActions.map((action) => {
+              streamQuickActions.map((action) => {
                 const Icon = action.icon;
                 return (
                   <Link

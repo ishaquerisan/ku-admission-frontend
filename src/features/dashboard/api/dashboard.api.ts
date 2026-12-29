@@ -7,6 +7,7 @@ export interface DashboardSummary {
   activeUsers: number;
   configuredRoles: number;
   totalAcademicYears: number;
+  totalColleges?: number;
   currentAcademicYear: {
     publicId: string;
     name: string;
@@ -15,6 +16,18 @@ export interface DashboardSummary {
     endDate: string;
     status: string;
   } | null;
+  activeStream?: {
+    publicId: string;
+    code: string;
+  } | null;
+  streamMetrics?: {
+    coursesCount: number;
+    offeringsCount: number;
+    applicationsCount: number;
+    eligibilityRulesCount: number;
+    indexRulesCount: number;
+    rankingPoliciesCount: number;
+  };
 }
 
 export interface HealthStatus {
