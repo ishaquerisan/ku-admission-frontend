@@ -1,76 +1,111 @@
+import * as React from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ROUTE_PATHS } from './route-paths';
 import { ProtectedRoute } from './ProtectedRoute';
 import { PERMISSIONS } from '@/constants/permissions';
 import { AuthLayout } from '@/layouts/AuthLayout';
-import { AdminLayout } from '@/layouts/AdminLayout';
-import { CollegeLayout } from '@/layouts/CollegeLayout';
 import { StudentLayout } from '@/layouts/StudentLayout';
-import { LoginPage } from '@/features/auth/pages/LoginPage';
-import { StudentRegisterPage } from '@/features/auth/pages/StudentRegisterPage';
-import { VerifyContactPage } from '@/features/auth/pages/VerifyContactPage';
-import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
-import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
-import { ProfilePage } from '@/features/auth/pages/ProfilePage';
-import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { StudentDashboardPage } from '@/features/applications/pages/StudentDashboardPage';
-import { StudentApplicationWizardPage } from '@/features/applications/pages/StudentApplicationWizardPage';
-import { StudentOptionsIndexPage } from '@/features/applications/pages/StudentOptionsIndexPage';
-import { StudentRankListsPage } from '@/features/rank-lists/pages/StudentRankListsPage';
-import { StudentAllotmentPage } from '@/features/allotment/pages/StudentAllotmentPage';
-import { AdminApplicationsPage } from '@/features/applications/pages/AdminApplicationsPage';
-import { UsersPage } from '@/features/users/pages/UsersPage';
-import { UserDetailsPage } from '@/features/users/pages/UserDetailsPage';
-import { RolesPage } from '@/features/roles-permissions/pages/RolesPage';
-import { RoleDetailsPage } from '@/features/roles-permissions/pages/RoleDetailsPage';
-import { AcademicYearsPage } from '@/features/academic-years/pages/AcademicYearsPage';
-import { SystemSettingsPage } from '@/features/system-settings/pages/SystemSettingsPage';
-import { AuditLogsPage } from '@/features/audit-logs/pages/AuditLogsPage';
+
+const AdminLayout = React.lazy(() =>
+  import('@/layouts/AdminLayout').then((m) => ({ default: m.AdminLayout })),
+);
+const CollegeLayout = React.lazy(() =>
+  import('@/layouts/CollegeLayout').then((m) => ({ default: m.CollegeLayout })),
+);
+
+function lazyNamed<T extends Record<string, React.ComponentType<any>>>(
+  loader: () => Promise<T>,
+  exportName: keyof T,
+) {
+  return React.lazy(() =>
+    loader().then((m) => ({ default: m[exportName] })),
+  );
+}
+
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[45vh] items-center justify-center p-6">
+      <div className="flex flex-col items-center gap-2.5">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        <p className="text-xs font-medium text-foreground-muted">Loading...</p>
+      </div>
+    </div>
+  );
+}
+
+function withSuspense(node: React.ReactNode) {
+  return <React.Suspense fallback={<RouteFallback />}>{node}</React.Suspense>;
+}
+
+const LoginPage = lazyNamed(() => import('@/features/auth/pages/LoginPage'), 'LoginPage');
+const StudentRegisterPage = lazyNamed(() => import('@/features/auth/pages/StudentRegisterPage'), 'StudentRegisterPage');
+const VerifyContactPage = lazyNamed(() => import('@/features/auth/pages/VerifyContactPage'), 'VerifyContactPage');
+const ForgotPasswordPage = lazyNamed(() => import('@/features/auth/pages/ForgotPasswordPage'), 'ForgotPasswordPage');
+const ResetPasswordPage = lazyNamed(() => import('@/features/auth/pages/ResetPasswordPage'), 'ResetPasswordPage');
+const ProfilePage = lazyNamed(() => import('@/features/auth/pages/ProfilePage'), 'ProfilePage');
+const DashboardPage = lazyNamed(() => import('@/features/dashboard/pages/DashboardPage'), 'DashboardPage');
+const StudentDashboardPage = lazyNamed(() => import('@/features/applications/pages/StudentDashboardPage'), 'StudentDashboardPage');
+const StudentApplicationWizardPage = lazyNamed(() => import('@/features/applications/pages/StudentApplicationWizardPage'), 'StudentApplicationWizardPage');
+const StudentOptionsIndexPage = lazyNamed(() => import('@/features/applications/pages/StudentOptionsIndexPage'), 'StudentOptionsIndexPage');
+const StudentRankListsPage = lazyNamed(() => import('@/features/rank-lists/pages/StudentRankListsPage'), 'StudentRankListsPage');
+const StudentAllotmentPage = lazyNamed(() => import('@/features/allotment/pages/StudentAllotmentPage'), 'StudentAllotmentPage');
+const StudentCorrectionsPage = lazyNamed(() => import('@/features/applications/pages/StudentCorrectionsPage'), 'StudentCorrectionsPage');
+const AdminApplicationsPage = lazyNamed(() => import('@/features/applications/pages/AdminApplicationsPage'), 'AdminApplicationsPage');
+const UsersPage = lazyNamed(() => import('@/features/users/pages/UsersPage'), 'UsersPage');
+const UserDetailsPage = lazyNamed(() => import('@/features/users/pages/UserDetailsPage'), 'UserDetailsPage');
+const SectionStaffPage = lazyNamed(() => import('@/features/users/pages/SectionStaffPage'), 'SectionStaffPage');
+const RolesPage = lazyNamed(() => import('@/features/roles-permissions/pages/RolesPage'), 'RolesPage');
+const RoleDetailsPage = lazyNamed(() => import('@/features/roles-permissions/pages/RoleDetailsPage'), 'RoleDetailsPage');
+const AcademicYearsPage = lazyNamed(() => import('@/features/academic-years/pages/AcademicYearsPage'), 'AcademicYearsPage');
+const SystemSettingsPage = lazyNamed(() => import('@/features/system-settings/pages/SystemSettingsPage'), 'SystemSettingsPage');
+const AuditLogsPage = lazyNamed(() => import('@/features/audit-logs/pages/AuditLogsPage'), 'AuditLogsPage');
 // Level 2
-import { UniversityProfilePage } from '@/features/universities/pages/UniversityProfilePage';
-import { CollegesPage } from '@/features/colleges/pages/CollegesPage';
-import { CollegeDetailsPage } from '@/features/colleges/pages/CollegeDetailsPage';
-import { CollegeStaffManagementPage } from '@/features/colleges/pages/CollegeStaffManagementPage';
-import { CollegeClassificationsPage } from '@/features/colleges/pages/CollegeClassificationsPage';
-import { ProgrammeCategoriesPage } from '@/features/courses/pages/ProgrammeCategoriesPage';
-import { CoursesPage } from '@/features/courses/pages/CoursesPage';
-import { CollegeCourseOfferingsPage } from '@/features/college-courses/pages/CollegeCourseOfferingsPage';
-import { AffiliationsPage } from '@/features/affiliations/pages/AffiliationsPage';
-import { CourseIntakesPage } from '@/features/course-intakes/pages/CourseIntakesPage';
+const UniversityProfilePage = lazyNamed(() => import('@/features/universities/pages/UniversityProfilePage'), 'UniversityProfilePage');
+const CollegesPage = lazyNamed(() => import('@/features/colleges/pages/CollegesPage'), 'CollegesPage');
+const CollegeDetailsPage = lazyNamed(() => import('@/features/colleges/pages/CollegeDetailsPage'), 'CollegeDetailsPage');
+const CollegeStaffManagementPage = lazyNamed(() => import('@/features/colleges/pages/CollegeStaffManagementPage'), 'CollegeStaffManagementPage');
+const CollegeClassificationsPage = lazyNamed(() => import('@/features/colleges/pages/CollegeClassificationsPage'), 'CollegeClassificationsPage');
+const ProgrammeCategoriesPage = lazyNamed(() => import('@/features/courses/pages/ProgrammeCategoriesPage'), 'ProgrammeCategoriesPage');
+const CoursesPage = lazyNamed(() => import('@/features/courses/pages/CoursesPage'), 'CoursesPage');
+const CollegeCourseOfferingsPage = lazyNamed(() => import('@/features/college-courses/pages/CollegeCourseOfferingsPage'), 'CollegeCourseOfferingsPage');
+const AffiliationsPage = lazyNamed(() => import('@/features/affiliations/pages/AffiliationsPage'), 'AffiliationsPage');
+const CourseIntakesPage = lazyNamed(() => import('@/features/course-intakes/pages/CourseIntakesPage'), 'CourseIntakesPage');
 // Level 3
-import { EducationBoardsPage } from '@/features/education-boards/pages/EducationBoardsPage';
-import { ExaminationSchemesPage } from '@/features/education-boards/pages/ExaminationSchemesPage';
-import { AcademicStreamsPage } from '@/features/academic-streams/pages/AcademicStreamsPage';
-import { AcademicSubjectsPage } from '@/features/subjects/pages/AcademicSubjectsPage';
-import { BoardStreamSubjectsPage } from '@/features/board-stream-mappings/pages/BoardStreamSubjectsPage';
-import { StudentConfigPreviewPage } from '@/features/board-stream-mappings/pages/StudentConfigPreviewPage';
+const EducationBoardsPage = lazyNamed(() => import('@/features/education-boards/pages/EducationBoardsPage'), 'EducationBoardsPage');
+const ExaminationSchemesPage = lazyNamed(() => import('@/features/education-boards/pages/ExaminationSchemesPage'), 'ExaminationSchemesPage');
+const AcademicStreamsPage = lazyNamed(() => import('@/features/academic-streams/pages/AcademicStreamsPage'), 'AcademicStreamsPage');
+const AcademicSubjectsPage = lazyNamed(() => import('@/features/subjects/pages/AcademicSubjectsPage'), 'AcademicSubjectsPage');
+const BoardStreamSubjectsPage = lazyNamed(() => import('@/features/board-stream-mappings/pages/BoardStreamSubjectsPage'), 'BoardStreamSubjectsPage');
+const StudentConfigPreviewPage = lazyNamed(() => import('@/features/board-stream-mappings/pages/StudentConfigPreviewPage'), 'StudentConfigPreviewPage');
 // Level 5
-import { CourseEligibilityRulesPage } from '@/features/eligibility-index/pages/CourseEligibilityRulesPage';
-import { IndexCalculationRulesPage } from '@/features/eligibility-index/pages/IndexCalculationRulesPage';
-import { CourseEvaluationsPage } from '@/features/eligibility-index/pages/CourseEvaluationsPage';
-import { StudentEligibilityPreviewPage } from '@/features/eligibility-index/pages/StudentEligibilityPreviewPage';
-import { StudentFindEligibleCoursesPage } from '@/features/eligibility-index/pages/StudentFindEligibleCoursesPage';
+const CourseEligibilityRulesPage = lazyNamed(() => import('@/features/eligibility-index/pages/CourseEligibilityRulesPage'), 'CourseEligibilityRulesPage');
+const IndexCalculationRulesPage = lazyNamed(() => import('@/features/eligibility-index/pages/IndexCalculationRulesPage'), 'IndexCalculationRulesPage');
+const CourseEvaluationsPage = lazyNamed(() => import('@/features/eligibility-index/pages/CourseEvaluationsPage'), 'CourseEvaluationsPage');
+const StudentEligibilityPreviewPage = lazyNamed(() => import('@/features/eligibility-index/pages/StudentEligibilityPreviewPage'), 'StudentEligibilityPreviewPage');
+const StudentFindEligibleCoursesPage = lazyNamed(() => import('@/features/eligibility-index/pages/StudentFindEligibleCoursesPage'), 'StudentFindEligibleCoursesPage');
 // Level 5.5 — Common Multi-Admission Platform
-import { MultiAdmissionSetupPage } from '@/features/admissions-platform/pages/MultiAdmissionSetupPage';
-import { StreamRankingPoliciesPage } from '@/features/admissions-platform/pages/StreamRankingPoliciesPage';
+const MultiAdmissionSetupPage = lazyNamed(() => import('@/features/admissions-platform/pages/MultiAdmissionSetupPage'), 'MultiAdmissionSetupPage');
+const StreamRankingPoliciesPage = lazyNamed(() => import('@/features/admissions-platform/pages/StreamRankingPoliciesPage'), 'StreamRankingPoliciesPage');
 // Level 6 — Reservation Policies & Automatic Seat Matrix
-import { ReservationPoliciesPage } from '@/features/reservation-seat-matrix/pages/ReservationPoliciesPage';
-import { SeatMatrixWorkspacePage } from '@/features/reservation-seat-matrix/pages/SeatMatrixWorkspacePage';
+const ReservationPoliciesPage = lazyNamed(() => import('@/features/reservation-seat-matrix/pages/ReservationPoliciesPage'), 'ReservationPoliciesPage');
+const SeatMatrixWorkspacePage = lazyNamed(() => import('@/features/reservation-seat-matrix/pages/SeatMatrixWorkspacePage'), 'SeatMatrixWorkspacePage');
 // Level 7 — Rank List Generation & Publication
-import { RankListWorkspacePage } from '@/features/rank-lists/pages/RankListWorkspacePage';
-import { RankListDetailsPage } from '@/features/rank-lists/pages/RankListDetailsPage';
+const RankListWorkspacePage = lazyNamed(() => import('@/features/rank-lists/pages/RankListWorkspacePage'), 'RankListWorkspacePage');
+const RankListDetailsPage = lazyNamed(() => import('@/features/rank-lists/pages/RankListDetailsPage'), 'RankListDetailsPage');
 // Level 8 — Preferences & Iterative Allotment (IGCVR)
-import { AllotmentWorkspacePage } from '@/features/allotment/pages/AllotmentWorkspacePage';
-import { AllotmentRunResultsPage } from '@/features/allotment/pages/AllotmentRunResultsPage';
+const AllotmentWorkspacePage = lazyNamed(() => import('@/features/allotment/pages/AllotmentWorkspacePage'), 'AllotmentWorkspacePage');
+const AllotmentRunResultsPage = lazyNamed(() => import('@/features/allotment/pages/AllotmentRunResultsPage'), 'AllotmentRunResultsPage');
 // Level 9 — Admission Confirmation, SBI e-Pay & Joining
-import { AdmissionConfirmationWorkspacePage } from '@/features/admission-confirmation/pages/AdmissionConfirmationWorkspacePage';
+const AdmissionConfirmationWorkspacePage = lazyNamed(() => import('@/features/admission-confirmation/pages/AdmissionConfirmationWorkspacePage'), 'AdmissionConfirmationWorkspacePage');
 // Level 10 — College Admission, Verification, Spot Admissions & Section Messaging
-import { CollegeDashboardPage } from '@/features/college-operations/pages/CollegeDashboardPage';
-import { CollegeOperationsWorkspacePage } from '@/features/college-operations/pages/CollegeOperationsWorkspacePage';
+const CollegeDashboardPage = lazyNamed(() => import('@/features/college-operations/pages/CollegeDashboardPage'), 'CollegeDashboardPage');
+const CollegeOperationsWorkspacePage = lazyNamed(() => import('@/features/college-operations/pages/CollegeOperationsWorkspacePage'), 'CollegeOperationsWorkspacePage');
+// Level 11 — Section Administration & Special Admission Routes
+const SectionAdminWorkspacePage = lazyNamed(() => import('@/features/section-admin/pages/SectionAdminWorkspacePage'), 'SectionAdminWorkspacePage');
 
 export const router = createBrowserRouter([
   {
-    element: <AuthLayout />,
+    element: withSuspense(<AuthLayout />),
     children: [
       { path: ROUTE_PATHS.LOGIN, element: <LoginPage /> },
       { path: ROUTE_PATHS.REGISTER, element: <StudentRegisterPage /> },
@@ -84,7 +119,7 @@ export const router = createBrowserRouter([
     path: ROUTE_PATHS.COLLEGE_HOME,
     element: (
       <ProtectedRoute allowedPortals={['college']}>
-        <CollegeLayout />
+        {withSuspense(<CollegeLayout />)}
       </ProtectedRoute>
     ),
     children: [
@@ -111,7 +146,7 @@ export const router = createBrowserRouter([
     path: ROUTE_PATHS.STUDENT_HOME,
     element: (
       <ProtectedRoute allowedPortals={['student']}>
-        <StudentLayout />
+        {withSuspense(<StudentLayout />)}
       </ProtectedRoute>
     ),
     children: [
@@ -133,6 +168,10 @@ export const router = createBrowserRouter([
         element: <StudentAllotmentPage />,
       },
       {
+        path: 'corrections',
+        element: <StudentCorrectionsPage />,
+      },
+      {
         path: 'applications/:applicationPublicId',
         element: <StudentApplicationWizardPage />,
       },
@@ -146,7 +185,7 @@ export const router = createBrowserRouter([
     path: '/',
     element: (
       <ProtectedRoute allowedPortals={['admin']}>
-        <AdminLayout />
+        {withSuspense(<AdminLayout />)}
       </ProtectedRoute>
     ),
     children: [
@@ -173,6 +212,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredPermission={PERMISSIONS.USERS_READ}>
             <UserDetailsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'section-staff',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.USERS_READ}>
+            <SectionStaffPage />
           </ProtectedRoute>
         ),
       },
@@ -463,6 +510,15 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredPermission={PERMISSIONS.COLLEGE_STUDENTS_VIEW}>
             <CollegeOperationsWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 11 — Section Administration & Special Admission Routes
+      {
+        path: 'section-administration',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.SECTION_DASHBOARD_VIEW}>
+            <SectionAdminWorkspacePage />
           </ProtectedRoute>
         ),
       },

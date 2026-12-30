@@ -89,6 +89,7 @@ export interface VacancySeatMatrixPool {
   categoryCode: string;
   seatType: 'REGULAR' | 'ADDITIONAL';
   totalSeats: number;
+  occupiedSeats: number;
   vacantSeats: number;
 }
 
@@ -102,6 +103,7 @@ export interface VacancySeatMatrixItem {
   regularTotal: number;
   additionalTotal: number;
   grandTotal: number;
+  occupiedTotal: number;
   vacantTotal: number;
   pools: VacancySeatMatrixPool[];
 }
@@ -112,6 +114,9 @@ export interface VacancySeatMatrixResponse {
   note: string;
   totalOfferings: number;
   totalSeats: number;
+  permanentlyJoinedSeats: number;
+  temporarilyJoinedSeats: number;
+  totalVacantSeats: number;
   totalRegularSeats: number;
   totalAdditionalSeats: number;
   items: VacancySeatMatrixItem[];

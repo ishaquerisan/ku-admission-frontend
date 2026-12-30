@@ -16,6 +16,10 @@ export interface UserListItem {
   createdAt: string;
   updatedAt: string;
   roles: RoleSummary[];
+  permissions?: string[];
+  rolePermissions?: string[];
+  hasCustomPermissions?: boolean;
+  permissionCount?: number;
 }
 
 export interface UserDetail extends UserListItem {
@@ -40,6 +44,7 @@ export interface CreateUserPayload {
   password: string;
   status?: UserStatus;
   roleCodes: string[];
+  permissionCodes?: string[];
 }
 
 export interface UpdateUserPayload {
@@ -94,6 +99,17 @@ export const usersApi = {
     const res = await apiClient.put<ApiSuccessResponse<UserDetail>>(
       `/users/${publicId}/roles`,
       { roleCodes },
+    );
+    return res.data.data;
+  },
+
+  async assignPermissions(
+    publicId: string,
+    payload: { permissionCodes?: string[]; resetToRoleDefaults?: boolean },
+  ): Promise<UserDetail> {
+    const res = await apiClient.put<ApiSuccessResponse<UserDetail>>(
+      `/users/${publicId}/permissions`,
+      payload,
     );
     return res.data.data;
   },

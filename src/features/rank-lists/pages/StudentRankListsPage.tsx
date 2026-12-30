@@ -75,8 +75,9 @@ export function StudentRankListsPage() {
     return Array.from(new Set(rows.map((r) => r.category))).sort();
   }, [rows]);
 
+  const deferredSearchText = React.useDeferredValue(searchText);
   const filteredRows = React.useMemo(() => {
-    const q = searchText.trim().toLowerCase();
+    const q = deferredSearchText.trim().toLowerCase();
     return rows.filter((row) => {
       if (courseFilter && row.course?.publicId !== courseFilter) return false;
       if (categoryFilter && row.category !== categoryFilter) return false;
@@ -98,7 +99,7 @@ export function StudentRankListsPage() {
       }
       return true;
     });
-  }, [rows, searchText, collegeFilter, courseFilter, categoryFilter]);
+  }, [rows, deferredSearchText, collegeFilter, courseFilter, categoryFilter]);
 
   const hasActiveFilters = Boolean(
     searchText.trim() || collegeFilter || courseFilter || categoryFilter,

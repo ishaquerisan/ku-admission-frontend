@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Save, Settings } from 'lucide-react';
+import { AlertTriangle, Lock, Save, Settings, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { systemSettingsApi } from '../api/system-settings.api';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -58,6 +58,7 @@ export function SystemSettingsPage() {
     onSuccess: () => {
       toast.success('System settings saved successfully.');
       queryClient.invalidateQueries({ queryKey: ['system-settings'] });
+      queryClient.invalidateQueries({ queryKey: ['system-settings', 'public'] });
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -85,11 +86,50 @@ export function SystemSettingsPage() {
   const setVal = (key: string, val: string) =>
     setValues((prev) => ({ ...prev, [key]: val }));
 
+  const portalControlCards = [
+    {
+      key: 'student_profile_edit_allowed',
+      title: 'Student Application / Profile Edit',
+      description:
+        'When OFF, students can view their application details in read-only mode (not clickable / locked).',
+    },
+    {
+      key: 'student_option_change_allowed',
+      title: 'Student College-Course Option Change',
+      description:
+        'When OFF, students can view selected college-course options read-only and cannot add, remove, or reorder.',
+    },
+    {
+      key: 'student_correction_request_allowed',
+      title: 'Student Correction Requests',
+      description:
+        'When OFF, students can view existing correction requests read-only and cannot submit new ones.',
+    },
+    {
+      key: 'allotment_fee_payment_open',
+      title: 'Allotment Fee Payment Window',
+      description:
+        'When OFF, students can view allotment details read-only and cannot initiate university fee payment.',
+    },
+    {
+      key: 'college_admission_open',
+      title: 'College Admission & Joining Window',
+      description:
+        'When OFF (Closed), colleges can view allotted/admitted student details read-only — reporting, verification & joining buttons are disabled.',
+    },
+    {
+      key: 'college_spot_admission_open',
+      title: 'College Spot Admission Window',
+      description:
+        'When OFF (Closed), colleges can view spot admission vacancies read-only and cannot execute spot allocations.',
+    },
+  ];
+
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title="System Settings"
-        description="Configure foundational portal identity, helpdesk details, display defaults, and maintenance controls."
+        title="System Settings & Portal Controls"
+        description="Control student editing, college-course option changes, college admission windows, and foundational portal settings."
         actions={
           canUpdate && (
             <Button
@@ -97,11 +137,68 @@ export function SystemSettingsPage() {
               loading={saveMutation.isPending}
             >
               <Save className="h-4 w-4" />
-              Save Settings
+              Save All Settings
             </Button>
           )
         }
       />
+
+      {/* Super Admin Portal & Admission Controls */}
+      <Card className="border-primary/20">
+        <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-accent" />
+              Super Admin Portal &amp; Admission Window Controls
+            </CardTitle>
+            <CardDescription>
+              Toggle any feature ON (Allowed / Open) or OFF (Closed — details remain visible in read-only mode, actions are not clickable). Click <strong>Save All Settings</strong> to apply.
+            </CardDescription>
+          </div>
+          {!actorIsSuperAdmin && (
+            <Badge variant="warning">
+              <Lock className="mr-1 h-3 w-3" /> Super Admin Only
+            </Badge>
+          )}
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {portalControlCards.map((ctrl) => {
+              const isOpen = (values[ctrl.key] ?? 'true') !== 'false';
+              return (
+                <label
+                  key={ctrl.key}
+                  className={`flex cursor-pointer flex-col justify-between gap-3 rounded-xl border p-4 transition-all ${
+                    isOpen
+                      ? 'border-emerald-200 bg-emerald-50/35 hover:border-emerald-300'
+                      : 'border-red-200 bg-red-50/45 hover:border-red-300'
+                  } ${!canUpdate || !actorIsSuperAdmin ? 'cursor-not-allowed opacity-75' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-bold text-slate-900">{ctrl.title}</p>
+                    <Badge variant={isOpen ? 'success' : 'danger'}>
+                      {isOpen ? 'OPEN' : 'CLOSED'}
+                    </Badge>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-600">{ctrl.description}</p>
+                  <div className="flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs font-semibold">
+                    <span className={isOpen ? 'text-emerald-800' : 'text-red-700'}>
+                      {isOpen ? 'Allowed / Active' : 'Locked (Read-Only View)'}
+                    </span>
+                    <input
+                      type="checkbox"
+                      disabled={!canUpdate || !actorIsSuperAdmin}
+                      checked={isOpen}
+                      onChange={(e) => setVal(ctrl.key, e.target.checked ? 'true' : 'false')}
+                      className="h-4 w-4 rounded border-slate-300 text-accent focus:ring-accent"
+                    />
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card className="lg:col-span-7">

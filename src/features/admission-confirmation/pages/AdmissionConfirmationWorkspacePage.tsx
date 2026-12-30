@@ -19,6 +19,7 @@ import {
 import { toast } from 'sonner';
 import { useAdmissionContext } from '@/app/providers/AdmissionContextProvider';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { usePortalControls } from '@/features/system-settings/api/system-settings.api';
 import { PERMISSIONS } from '@/constants/permissions';
 import { hasPermission } from '@/lib/permissions';
 import {
@@ -38,6 +39,9 @@ type WorkspaceTab = 'students' | 'defects' | 'fees' | 'payments';
 
 export function AdmissionConfirmationWorkspacePage() {
   const { user } = useAuth();
+  const portalControls = usePortalControls();
+  const isSuperAdminUser = Boolean(user?.roles.some((r) => r.code === 'SUPER_ADMIN'));
+  const isCollegeAdmissionClosed = !isSuperAdminUser && !portalControls.collegeAdmissionOpen;
   const { activeAdmissionType, activeAdmissionCycle, availableCycles } =
     useAdmissionContext();
   const queryClient = useQueryClient();
@@ -264,7 +268,11 @@ export function AdmissionConfirmationWorkspacePage() {
         ? admissionConfirmationApi.resolveDefectMemo(memoId, memoDecisionRemarks || undefined)
         : admissionConfirmationApi.rejectDefectMemo(memoId, memoDecisionRemarks || undefined),
     onSuccess: (_, vars) => {
-      toast.success(vars.resolve ? 'Defect memo resolved.' : 'Defect memo rejected.');
+      toast.success(
+        vars.resolve
+          ? 'Defect memo solved & student Re-Admitted to join the same college.'
+          : 'Defect memo rejected.',
+      );
       setMemoDecisionRemarks('');
       refreshStudentQueries();
     },
@@ -582,6 +590,19 @@ export function AdmissionConfirmationWorkspacePage() {
       ===================================================================== */}
       {tab === 'students' && (
         <div className="space-y-4">
+          {isCollegeAdmissionClosed && (
+            <div className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" />
+              <div>
+                <p className="font-bold text-red-900">
+                  College Admission &amp; Joining Window is Currently CLOSED by University Super Admin
+                </p>
+                <p className="mt-0.5">
+                  All student details are visible in read-only mode. Reporting, document verification, defect memos, and joining actions are disabled until reopened.
+                </p>
+              </div>
+            </div>
+          )}
           {/* Live KPI Strip — All Admission Statuses */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <Card
@@ -928,6 +949,12 @@ export function AdmissionConfirmationWorkspacePage() {
                                 <Button
                                   size="sm"
                                   variant="outline"
+                                  disabled={isCollegeAdmissionClosed}
+                                  title={
+                                    isCollegeAdmissionClosed
+                                      ? 'College admission is closed by Super Admin'
+                                      : undefined
+                                  }
                                   onClick={() =>
                                     studentActionMutation.mutate({
                                       id: s.publicId,
@@ -940,13 +967,19 @@ export function AdmissionConfirmationWorkspacePage() {
                               )}
                               <Button
                                 size="sm"
+                                disabled={isCollegeAdmissionClosed}
+                                title={
+                                  isCollegeAdmissionClosed
+                                    ? 'College admission is closed by Super Admin (read-only)'
+                                    : undefined
+                                }
                                 onClick={() => {
                                   setShowInlineDefectForm(false);
                                   setActiveConfirmationId(s.publicId);
                                 }}
                               >
                                 <ShieldCheck className="h-3.5 w-3.5" />
-                                Verify &amp; Join
+                                {isCollegeAdmissionClosed ? 'Closed (Read-Only)' : 'Verify & Join'}
                               </Button>
                             </div>
                           </td>
@@ -997,12 +1030,12 @@ export function AdmissionConfirmationWorkspacePage() {
             <CardHeader className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base">
-                  Defect Memo Register ({filteredMemos.length})
+                  Defect Memos &amp; Re-Admit (Same College) ({filteredMemos.length})
                 </CardTitle>
                 <p className="mt-0.5 text-xs text-slate-500">
                   {canResolveDefects
-                    ? 'Review college-issued defect memos and student corrections, then resolve or reject memos.'
-                    : 'Issue defect memos for marklist or claim mismatches. Resolution and further actions are handled by University Section Staff / Super Admin.'}
+                    ? 'Review college-issued defect memos, pass a message to the college & student, and click Solve & Re-Admit so the student can join the same college.'
+                    : 'Issue defect memos for marklist or claim mismatches. Once University Section / Admin solves & re-admits the student, they can join your college.'}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1016,7 +1049,11 @@ export function AdmissionConfirmationWorkspacePage() {
                     {f === 'ALL' ? 'All' : f === 'OPEN' ? 'Open' : 'Resolved'}
                   </Button>
                 ))}
-                <Button size="sm" onClick={() => setNewMemoOpen(true)}>
+                <Button
+                  size="sm"
+                  disabled={isCollegeAdmissionClosed}
+                  onClick={() => setNewMemoOpen(true)}
+                >
                   <Plus className="h-3.5 w-3.5" />
                   Issue Defect Memo
                 </Button>
@@ -1068,10 +1105,10 @@ export function AdmissionConfirmationWorkspacePage() {
                 <>
                   {canResolveDefects && (
                     <Input
-                      placeholder="Optional resolution / rejection remarks (applied when clicking Resolve or Reject below)"
+                      placeholder="Message to College & Student (sent when clicking Solve & Re-Admit or Reject below)"
                       value={memoDecisionRemarks}
                       onChange={(e) => setMemoDecisionRemarks(e.target.value)}
-                      className="max-w-lg text-xs"
+                      className="max-w-xl text-xs"
                     />
                   )}
                   <div className="space-y-3">
@@ -1138,6 +1175,19 @@ export function AdmissionConfirmationWorkspacePage() {
                             </div>
                           )}
 
+                          {memo.status === 'RESOLVED' && (
+                            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-emerald-900">
+                              <p className="font-semibold">
+                                Re-Admitted — Eligible to Join Same College
+                              </p>
+                              {memo.resolutionRemarks && (
+                                <p className="mt-0.5">
+                                  <strong>Admin / Section Message:</strong> {memo.resolutionRemarks}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <Button
                               size="sm"
@@ -1161,7 +1211,7 @@ export function AdmissionConfirmationWorkspacePage() {
                                   }
                                   disabled={defectDecisionMutation.isPending}
                                 >
-                                  <CheckCircle2 className="h-3.5 w-3.5" /> Resolve Memo
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Solve &amp; Re-Admit (Same College)
                                 </Button>
                                 <Button
                                   size="sm"

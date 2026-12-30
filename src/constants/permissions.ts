@@ -251,4 +251,20 @@ export const PERMISSIONS = {
   COLLEGE_SPOT_ADMISSION_MANAGE: 'college.spot_admission.manage',
   COLLEGE_MESSAGES_MANAGE: 'college.messages.manage',
   COLLEGE_REPORTS_EXPORT: 'college.reports.export',
+
+  // Level 11 — Section Administration & Special Admission Routes
+  SECTION_DASHBOARD_VIEW: 'section.dashboard.view',
+  SECTION_STATISTICS_VIEW: 'section.statistics.view',
+  SECTION_STUDENTS_VIEW: 'section.students.view',
+  SECTION_STUDENTS_VERIFY: 'section.students.verify',
+  SECTION_STUDENTS_EDIT: 'section.students.edit',
+  SECTION_CORRECTIONS_PROCESS: 'section.corrections.process',
+  SECTION_REFUNDS_VIEW: 'section.refunds.view',
+  SECTION_REFUNDS_PROCESS: 'section.refunds.process',
+  SECTION_TRIAL_REGISTRATION_MANAGE: 'section.trial_registration.manage',
+  SECTION_MEMOS_ISSUE: 'section.memos.issue',
+  SECTION_MEMOS_APPROVE: 'section.memos.approve',
+  SECTION_SPECIAL_ADMISSIONS_MANAGE: 'section.special_admissions.manage',
+  SECTION_WORK_QUEUE_VIEW: 'section.work_queue.view',
+  SECTION_REPORTS_EXPORT: 'section.reports.export',
 } as const;

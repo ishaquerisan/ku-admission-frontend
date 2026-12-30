@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner';
 import { allotmentApi } from '../api/allotment.api';
 import { admissionConfirmationApi } from '@/features/admission-confirmation/api/admission-confirmation.api';
+import { sectionAdminApi } from '@/features/section-admin/api/section-admin.api';
 import { ROUTE_PATHS } from '@/app/router/route-paths';
 import { formatDateTimeIST } from '@/lib/formatters';
 import { extractErrorMessage } from '@/lib/utils';
@@ -159,6 +160,13 @@ export function StudentAllotmentPage() {
     queryKey: ['student', 'my-allotment-confirmation'],
     queryFn: admissionConfirmationApi.getStudentConfirmation,
     enabled: Boolean(currentAllotment),
+    retry: false,
+  });
+
+  // Read-only: show if Admin/Section has added/approved a Reconsider Memo for next allotment
+  const reconsiderRequestsQuery = useQuery({
+    queryKey: ['student', 'my-reconsider-requests'],
+    queryFn: sectionAdminApi.listStudentReconsiderRequests,
     retry: false,
   });
 
@@ -1260,6 +1268,56 @@ export function StudentAllotmentPage() {
             </Card>
           )}
         </>
+      )}
+
+      {/* Read-Only Reconsideration Status (Added & Verified by University Admin / Section) */}
+      {(reconsiderRequestsQuery.data ?? []).length > 0 && (
+        <Card className="border-emerald-200/90 bg-white shadow-sm">
+          <CardHeader className="border-b border-emerald-100 bg-emerald-50/50">
+            <CardTitle className="flex items-center gap-2 text-base text-slate-900">
+              <HeartHandshake className="h-4 w-4 text-emerald-600" />
+              Next Allotment Reconsideration Status
+            </CardTitle>
+            <CardDescription>
+              Reconsideration memos recorded and verified by the University Admission Section.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2 p-5">
+            {(reconsiderRequestsQuery.data ?? []).map((req) => (
+              <div
+                key={req.publicId}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-1"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-primary">
+                    {req.memoNumber}
+                  </span>
+                  <Badge
+                    variant={
+                      req.status === 'ISSUED' || req.status === 'APPROVED'
+                        ? 'success'
+                        : req.status === 'REJECTED'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                  >
+                    {req.status === 'ISSUED' || req.status === 'APPROVED'
+                      ? 'Verified — Will Be Considered in Next Allotment'
+                      : req.status === 'PENDING_APPROVAL'
+                        ? 'Pending Section Verification'
+                        : req.status}
+                  </Badge>
+                </div>
+                <p className="text-slate-700">{req.reason}</p>
+                {req.decisionRemarks && (
+                  <p className="text-slate-600">
+                    <strong>University Remarks:</strong> {req.decisionRemarks}
+                  </p>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
     </div>
   );

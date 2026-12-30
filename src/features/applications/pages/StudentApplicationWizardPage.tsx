@@ -43,6 +43,7 @@ import {
   courseEligibilityRulesApi,
   type FindEligibleCoursesResponse,
 } from '@/features/eligibility-index/api/course-eligibility-rules.api';
+import { usePortalControls } from '@/features/system-settings/api/system-settings.api';
 import { extractErrorMessage } from '@/lib/utils';
 import { formatDateTimeIST } from '@/lib/formatters';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -550,13 +551,16 @@ export function StudentApplicationWizardPage() {
     enabled: Boolean(applicationPublicId),
   });
 
+  const portalControls = usePortalControls();
   const app = appQuery.data;
   const isLocked = Boolean(
-    app?.lockedAt ||
+    !portalControls.studentProfileEditAllowed ||
+      app?.lockedAt ||
       (app && app.status !== 'DRAFT' && app.status !== 'READY_FOR_SUBMISSION'),
   );
   const isOptionsLocked = Boolean(
-    app && (app.status === 'COMPLETED' || app.paymentStatus === 'PAID'),
+    !portalControls.studentOptionChangeAllowed ||
+      (app && (app.status === 'COMPLETED' || app.paymentStatus === 'PAID')),
   );
 
   // --- Form states ---

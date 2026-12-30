@@ -728,4 +728,184 @@ export const applicationsApi = {
     >(`/admin/applications/${publicId}/status-history`);
     return res.data.data;
   },
+
+  // --- Student Correction Fee & Post-Submission Requests ---
+  async getStudentCorrectionHub() {
+    const res = await apiClient.get<
+      ApiSuccessResponse<StudentCorrectionHubResponse>
+    >('/section/student/correction-hub');
+    return res.data.data;
+  },
+
+  async payStudentCorrectionFeeDummy(payload: {
+    paymentMethod: 'UPI' | 'NET_BANKING' | 'DEBIT_CARD' | 'CREDIT_CARD';
+    paymentChannelDetail?: string;
+  }) {
+    const res = await apiClient.post<
+      ApiSuccessResponse<{
+        idempotent: boolean;
+        receiptNumber: string | null;
+        merchantOrderNo: string;
+        bankReferenceNo: string | null;
+        amountInr: string;
+        paidAt: string | null;
+      }>
+    >('/section/student/correction-fee/pay-dummy', payload);
+    return res.data.data;
+  },
+
+  async submitStudentReconsiderRequest(payload: {
+    reason: string;
+    missedReasonCategory?: string;
+  }) {
+    const res = await apiClient.post<ApiSuccessResponse<unknown>>(
+      '/section/student/reconsider-requests',
+      payload,
+    );
+    return res.data.data;
+  },
+
+  async submitStudentProfileCorrectionRequest(payload: {
+    fieldName: string;
+    requestedValue: string;
+    explanation: string;
+    evidenceReference?: string;
+  }) {
+    const res = await apiClient.post<ApiSuccessResponse<unknown>>(
+      '/section/student/profile-correction-requests',
+      payload,
+    );
+    return res.data.data;
+  },
+
+  async listStudentRefunds() {
+    const res = await apiClient.get<ApiSuccessResponse<StudentRefundsResponse>>(
+      '/section/student/refunds',
+    );
+    return res.data.data;
+  },
+
+  async submitStudentRefundRequest(payload: {
+    paymentSourceType:
+      | 'APPLICATION_FEE'
+      | 'CORRECTION_FEE'
+      | 'UNIVERSITY_ADMISSION_FEE';
+    paymentPublicId: string;
+    requestedAmountInr: string;
+    reason: string;
+    bankAccountHolder: string;
+    bankName: string;
+    bankAccountNumber: string;
+    bankIfscCode: string;
+    bankBranch?: string;
+  }) {
+    const res = await apiClient.post<ApiSuccessResponse<unknown>>(
+      '/section/student/refunds',
+      payload,
+    );
+    return res.data.data;
+  },
 };
+
+export interface StudentCorrectionHubResponse {
+  application: {
+    publicId: string;
+    applicationNumber: string;
+    status: string;
+    paymentStatus: string;
+    version: number;
+    profile: {
+      fullName: string;
+      dateOfBirth: string;
+      gender: string;
+      nationality: string;
+      placeOfBirth: string;
+      alternateMobile: string;
+      guardianName: string;
+      guardianMobile: string;
+    };
+  } | null;
+  correctionFee: {
+    amountInr: string;
+    currency: string;
+    isPaid: boolean;
+    payment: {
+      publicId: string;
+      merchantOrderNo: string;
+      bankReferenceNo: string | null;
+      receiptNumber: string | null;
+      paymentMethod: string;
+      paymentChannelDetail: string | null;
+      amountInr: string;
+      currency: string;
+      paidAt: string | null;
+      gatewayMode: string;
+    } | null;
+  };
+  reconsiderRequests: Array<{
+    publicId: string;
+    memoNumber: string;
+    applicationNumber: string;
+    missedReasonCategory: string | null;
+    reason: string;
+    status: string;
+    decisionRemarks: string | null;
+    validUntil: string | null;
+    issuedAt: string | null;
+    createdAt: string;
+  }>;
+  profileCorrectionRequests: Array<{
+    publicId: string;
+    requestNumber: string;
+    fieldName: string;
+    existingValue: string | null;
+    requestedValue: string;
+    explanation: string;
+    evidenceReference: string | null;
+    status: string;
+    decisionRemarks: string | null;
+    decidedAt: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface StudentRefundsResponse {
+  eligiblePayments: Array<{
+    paymentSourceType:
+      | 'APPLICATION_FEE'
+      | 'CORRECTION_FEE'
+      | 'UNIVERSITY_ADMISSION_FEE';
+    paymentPublicId: string;
+    label: string;
+    merchantOrderNo: string;
+    receiptNumber: string | null;
+    amountInr: string;
+    paidAt: string | null;
+    alreadyRefundRequested: boolean;
+  }>;
+  refundRequests: Array<{
+    publicId: string;
+    refundReference: string;
+    applicationNumber: string;
+    paymentSourceType: string;
+    paymentLabel: string;
+    merchantOrderNo: string;
+    paidAmountInr: string;
+    requestedAmountInr: string;
+    approvedAmountInr: string | null;
+    reason: string;
+    status: string;
+    remarks: string | null;
+    financeOrGatewayReference: string | null;
+    bankDetails: {
+      accountHolder: string;
+      bankName: string;
+      accountNumber: string;
+      ifscCode: string;
+      branch: string | null;
+    } | null;
+    createdAt: string;
+    reviewedAt: string | null;
+    reconciledAt: string | null;
+  }>;
+}

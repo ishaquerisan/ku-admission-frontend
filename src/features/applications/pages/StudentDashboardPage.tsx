@@ -9,6 +9,7 @@ import {
   FileText,
   ListOrdered,
   Plus,
+  SlidersHorizontal,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -56,36 +57,6 @@ export function StudentDashboardPage() {
     retry: false,
   });
 
-  const confirmation = confirmationQuery.data;
-  const joiningStatusBadge = (() => {
-    if (!confirmation) return null;
-    if (confirmation.joiningStatus === 'PERMANENTLY_JOINED') {
-      return { label: 'Permanently Joined', variant: 'success' as const };
-    }
-    if (confirmation.joiningStatus === 'TEMPORARILY_JOINED') {
-      return { label: 'Temporarily Joined', variant: 'warning' as const };
-    }
-    if (confirmation.joiningStatus === 'JOINING_CANCELLED') {
-      return { label: 'Joining Cancelled', variant: 'danger' as const };
-    }
-    if (confirmation.documentVerificationStatus === 'DEFECT_ISSUED') {
-      return { label: 'Defect Memo Issued', variant: 'danger' as const };
-    }
-    if (confirmation.documentVerificationStatus === 'VERIFIED') {
-      return { label: 'Docs Verified · Ready to Join', variant: 'accent' as const };
-    }
-    if (confirmation.reportingStatus === 'REPORTED') {
-      return { label: 'Reported at College', variant: 'accent' as const };
-    }
-    if (
-      confirmation.paymentStatus === 'SUCCESS' ||
-      confirmation.paymentStatus === 'NOT_REQUIRED'
-    ) {
-      return { label: 'Fee Paid · Report to College', variant: 'success' as const };
-    }
-    return { label: 'Seat Allotted', variant: 'default' as const };
-  })();
-
   const startAppMutation = useMutation({
     mutationFn: (payload: {
       academicYearPublicId: string;
@@ -102,332 +73,539 @@ export function StudentDashboardPage() {
   const apps = appsQuery.data || [];
   const openWindows = windowsQuery.data || [];
   const primaryApp = apps[0] || null;
+  const confirmation = confirmationQuery.data;
+
+  const joiningStatusBadge = (() => {
+    if (!confirmation) return null;
+    if (confirmation.joiningStatus === 'PERMANENTLY_JOINED') {
+      return { label: 'Permanently Joined', variant: 'success' as const };
+    }
+    if (confirmation.joiningStatus === 'TEMPORARILY_JOINED') {
+      return { label: 'Temporarily Joined', variant: 'warning' as const };
+    }
+    if (confirmation.joiningStatus === 'JOINING_CANCELLED') {
+      return { label: 'Joining Cancelled', variant: 'danger' as const };
+    }
+    if (confirmation.documentVerificationStatus === 'DEFECT_ISSUED') {
+      return { label: 'Defect Memo Issued', variant: 'danger' as const };
+    }
+    if (confirmation.documentVerificationStatus === 'VERIFIED') {
+      return { label: 'Docs Verified', variant: 'accent' as const };
+    }
+    if (confirmation.reportingStatus === 'REPORTED') {
+      return { label: 'Reported at College', variant: 'accent' as const };
+    }
+    if (
+      confirmation.paymentStatus === 'SUCCESS' ||
+      confirmation.paymentStatus === 'NOT_REQUIRED'
+    ) {
+      return { label: 'Fee Paid', variant: 'success' as const };
+    }
+    return { label: 'Seat Allotted', variant: 'default' as const };
+  })();
+
+  // Live 5-Stage Admission Journey Progress
+  const isAppSubmitted = Boolean(
+    primaryApp &&
+      ['SUBMITTED', 'AWAITING_PAYMENT', 'COMPLETED'].includes(primaryApp.status),
+  );
+  const isAppFeePaid = Boolean(
+    primaryApp &&
+      (primaryApp.paymentStatus === 'PAID' || primaryApp.status === 'COMPLETED'),
+  );
+  const isAllotted = Boolean(confirmation);
+  const isAdmFeePaid = Boolean(
+    confirmation &&
+      (confirmation.paymentStatus === 'SUCCESS' ||
+        confirmation.paymentStatus === 'NOT_REQUIRED'),
+  );
+  const isJoined = Boolean(
+    confirmation &&
+      (confirmation.joiningStatus === 'PERMANENTLY_JOINED' ||
+        confirmation.joiningStatus === 'TEMPORARILY_JOINED'),
+  );
+
+  const journeySteps = [
+    {
+      step: 1,
+      label: 'Application',
+      done: isAppSubmitted,
+      active: Boolean(primaryApp) && !isAppSubmitted,
+      to: primaryApp
+        ? `/student/applications/${primaryApp.publicId}`
+        : ROUTE_PATHS.STUDENT_HOME,
+    },
+    {
+      step: 2,
+      label: 'Fee & Options',
+      done: isAppFeePaid,
+      active: isAppSubmitted && !isAppFeePaid,
+      to: ROUTE_PATHS.STUDENT_OPTIONS_INDEX,
+    },
+    {
+      step: 3,
+      label: 'Rank List',
+      done: isAllotted,
+      active: isAppFeePaid && !isAllotted,
+      to: ROUTE_PATHS.STUDENT_RANK_LISTS,
+    },
+    {
+      step: 4,
+      label: 'Allotment & Fee',
+      done: isAdmFeePaid,
+      active: isAllotted && !isAdmFeePaid,
+      to: ROUTE_PATHS.STUDENT_ALLOTMENT,
+    },
+    {
+      step: 5,
+      label: 'College Joining',
+      done: isJoined,
+      active: isAdmFeePaid && !isJoined,
+      to: ROUTE_PATHS.STUDENT_ALLOTMENT,
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      {/* Hero Welcome Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F2438] via-[#17324D] to-[#0F6C74] p-6 text-white shadow-md sm:p-8">
-        <div className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-teal-300/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full bg-sky-300/10 blur-3xl" />
+    <div className="space-y-5 sm:space-y-6">
+      {/* Compact Hero Banner + Live Journey Tracker */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0C1E30] via-[#15314B] to-[#0F6C74] p-5 text-white shadow-md sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-teal-300/15 blur-3xl" />
 
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-          <div className="space-y-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-teal-200 ring-1 ring-white/15">
-              <Sparkles className="h-3.5 w-3.5" />
+        <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-teal-200 ring-1 ring-white/15">
+              <Sparkles className="h-3 w-3" />
               Kannur University FYUGP Admissions
             </span>
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Welcome, {user?.fullName}
+            <h1 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+              Welcome back, {user?.fullName}
             </h1>
-            <p className="max-w-xl text-sm text-slate-200/90">
-              Manage your admission application, review calculated index marks,
-              check published rank lists, and confirm your seat allotment in one
-              place.
+            <p className="max-w-xl text-xs text-slate-200/90 sm:text-sm">
+              Track your admission progress, check index marks &amp; rank lists,
+              confirm seat allotment, or submit correction &amp; refund requests.
             </p>
           </div>
 
           {primaryApp && (
-            <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-              <span className="font-mono text-xs text-teal-200">
+            <div className="flex shrink-0 flex-col gap-1.5 sm:items-end">
+              <span className="font-mono text-[11px] text-teal-200">
                 {primaryApp.applicationNumber}
               </span>
               <Link to={`/student/applications/${primaryApp.publicId}`}>
                 <Button
-                  size="md"
-                  className="w-full bg-white text-primary hover:bg-slate-100 sm:w-auto"
+                  size="sm"
+                  className="w-full rounded-xl bg-white font-semibold text-[#15314B] hover:bg-slate-100 sm:w-auto"
                 >
                   {primaryApp.status === 'DRAFT' ||
                   primaryApp.status === 'READY_FOR_SUBMISSION'
                     ? 'Continue Application'
-                    : 'View Application'}
+                    : 'Open Application'}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
             </div>
           )}
         </div>
-      </div>
 
-      {/* Quick Access Feature Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* 5-Stage Admission Journey Bar */}
+        <div className="relative mt-5 border-t border-white/12 pt-4">
+          <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-5 sm:overflow-visible sm:pb-0">
+            {journeySteps.map((s) => (
+              <Link
+                key={s.step}
+                to={s.to}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                  s.done
+                    ? 'bg-emerald-400/20 text-emerald-100 ring-1 ring-emerald-300/35 hover:bg-emerald-400/25'
+                    : s.active
+                      ? 'bg-white text-[#15314B] font-semibold shadow-xs'
+                      : 'bg-white/8 text-slate-200/80 ring-1 ring-white/10 hover:bg-white/15'
+                }`}
+              >
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                    s.done
+                      ? 'bg-emerald-400 text-[#0C1E30]'
+                      : s.active
+                        ? 'bg-[#15314B] text-white'
+                        : 'bg-white/15 text-white'
+                  }`}
+                >
+                  {s.done ? <CheckCircle2 className="h-3.5 w-3.5" /> : s.step}
+                </span>
+                <span className="truncate font-medium">{s.label}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Quick Access Action Grid (2x2 on mobile, 4-col on desktop) */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Link
           to={ROUTE_PATHS.STUDENT_OPTIONS_INDEX}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-surface p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:p-5"
         >
           <div className="flex items-center justify-between">
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-sky-700 text-white shadow-xs">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#15314B] to-sky-700 text-white shadow-xs">
               <ListOrdered className="h-5 w-5" />
             </div>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-foreground-muted transition-all group-hover:bg-primary group-hover:text-white">
-              <ArrowRight className="h-4 w-4" />
-            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
           </div>
-          <p className="mt-4 text-sm font-semibold text-foreground">
-            Applied Options &amp; Index Marks
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
-            Review your priority-ordered college preferences and calculated
-            index marks.
-          </p>
+          <div className="mt-3.5">
+            <p className="text-sm font-bold text-foreground">
+              Options &amp; Index
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted sm:text-xs">
+              Priority options &amp; index marks
+            </p>
+          </div>
         </Link>
 
         <Link
           to={ROUTE_PATHS.STUDENT_RANK_LISTS}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-surface p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-amber-400/60 hover:shadow-md"
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-amber-400/60 hover:shadow-md sm:p-5"
         >
           <div className="flex items-center justify-between">
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xs">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xs">
               <Trophy className="h-5 w-5" />
             </div>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-foreground-muted transition-all group-hover:bg-amber-500 group-hover:text-white">
-              <ArrowRight className="h-4 w-4" />
-            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-600" />
           </div>
-          <p className="mt-4 text-sm font-semibold text-foreground">
-            Published Rank List
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
-            Check your published general and category merit ranks for applied
-            courses.
-          </p>
+          <div className="mt-3.5">
+            <p className="text-sm font-bold text-foreground">Rank Lists</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted sm:text-xs">
+              Published merit &amp; category ranks
+            </p>
+          </div>
         </Link>
 
         <Link
           to={ROUTE_PATHS.STUDENT_ALLOTMENT}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-surface p-5 shadow-xs transition-all hover:-translate-y-0.5 hover:border-emerald-400/60 hover:shadow-md"
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-emerald-400/60 hover:shadow-md sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs">
+          <div className="flex items-center justify-between gap-1">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-xs">
               <Award className="h-5 w-5" />
             </div>
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-foreground-muted transition-all group-hover:bg-emerald-600 group-hover:text-white">
-              <ArrowRight className="h-4 w-4" />
-            </span>
-          </div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-foreground">
-              Allotment &amp; Joining Status
-            </p>
-            {joiningStatusBadge && (
-              <Badge variant={joiningStatusBadge.variant}>
+            {joiningStatusBadge ? (
+              <Badge variant={joiningStatusBadge.variant} className="max-w-[115px] truncate">
                 {joiningStatusBadge.label}
               </Badge>
+            ) : (
+              <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-emerald-600" />
             )}
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
-            View your allotted college, fee payment, document verification, and
-            college joining status.
-          </p>
+          <div className="mt-3.5">
+            <p className="text-sm font-bold text-foreground">
+              Allotment &amp; Joining
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted sm:text-xs">
+              Allotted seat, fee &amp; college status
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          to={ROUTE_PATHS.STUDENT_CORRECTIONS}
+          className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs transition-all hover:-translate-y-0.5 hover:border-violet-400/60 hover:shadow-md sm:p-5"
+        >
+          <div className="flex items-center justify-between">
+            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-xs">
+              <SlidersHorizontal className="h-5 w-5" />
+            </div>
+            <ArrowRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-violet-600" />
+          </div>
+          <div className="mt-3.5">
+            <p className="text-sm font-bold text-foreground">
+              Corrections &amp; Refunds
+            </p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted sm:text-xs">
+              Reconsider, options, profile &amp; refunds
+            </p>
+          </div>
         </Link>
       </div>
 
-      {/* Existing Applications */}
-      <Card className="rounded-2xl border-slate-200/80 shadow-xs">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <FileText className="h-4 w-4" />
-            </span>
-            My Admission Applications
-          </CardTitle>
-          <CardDescription>
-            Resume drafts or inspect submitted application details and fee
-            status.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {appsQuery.isLoading ? (
-            <Skeleton className="h-28 w-full rounded-xl" />
-          ) : apps.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
-              <p className="text-sm font-medium text-foreground">
-                No admission applications started yet
-              </p>
-              <p className="mt-1 text-xs text-foreground-muted">
-                Select an open admission window below to begin your FYUGP
-                application.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {apps.map((app) => (
-                <div
-                  key={app.publicId}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 transition-colors hover:bg-white sm:flex-row sm:items-center sm:p-5"
-                >
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-sm font-bold text-primary">
-                        {app.applicationNumber}
-                      </span>
-                      <Badge
-                        variant={
-                          app.status === 'COMPLETED'
-                            ? 'success'
-                            : app.status === 'AWAITING_PAYMENT' ||
-                                app.status === 'SUBMITTED'
-                              ? 'accent'
-                              : 'warning'
-                        }
-                      >
-                        {app.status.replace(/_/g, ' ')}
-                      </Badge>
-                      <Badge variant="default">
-                        Payment: {app.paymentStatus.replace(/_/g, ' ')}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-foreground-muted">
-                      {app.academicYear?.name} · Route:{' '}
-                      <span className="font-medium text-foreground">
-                        {app.applicationRouteCode}
-                      </span>
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <div className="h-2 w-full max-w-[220px] overflow-hidden rounded-full bg-slate-200">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-primary to-accent transition-all"
-                          style={{ width: `${app.completionPercentage}%` }}
-                        />
-                      </div>
-                      <span className="text-xs font-semibold tabular-nums text-foreground">
-                        {app.completionPercentage}%
-                      </span>
-                    </div>
-                  </div>
-                  <Link
-                    to={`/student/applications/${app.publicId}`}
-                    className="w-full sm:w-auto"
-                  >
-                    <Button
-                      variant="primary"
-                      size="md"
-                      className="w-full sm:w-auto"
-                    >
-                      {app.status === 'DRAFT' ||
-                      app.status === 'READY_FOR_SUBMISSION'
-                        ? 'Continue Draft'
-                        : 'Open Application'}
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
+      {/* Balanced 2-Column Main Workspace */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left Column (8 cols): Applications + Open Windows */}
+        <div className="space-y-5 lg:col-span-8">
+          {/* My Admission Applications */}
+          <Card className="overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-2xs">
+            <CardHeader className="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <FileText className="h-4 w-4" />
+                </span>
+                My Admission Applications
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Resume draft applications or inspect submitted details and fee
+                status.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              {appsQuery.isLoading ? (
+                <Skeleton className="h-28 w-full rounded-xl" />
+              ) : apps.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
+                  <p className="text-sm font-semibold text-foreground">
+                    No applications started yet
+                  </p>
+                  <p className="mt-1 text-xs text-foreground-muted">
+                    Select an open admission window below to begin your FYUGP
+                    application.
+                  </p>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              ) : (
+                <div className="space-y-3">
+                  {apps.map((app) => (
+                    <div
+                      key={app.publicId}
+                      className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-slate-50/40 p-4 transition hover:border-primary/35 hover:bg-white sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-foreground">
+                            {app.applicationNumber}
+                          </span>
+                          <Badge
+                            variant={
+                              app.status === 'COMPLETED' ||
+                              app.status === 'SUBMITTED'
+                                ? 'success'
+                                : app.status === 'DRAFT'
+                                  ? 'warning'
+                                  : 'accent'
+                            }
+                          >
+                            {app.status.replace(/_/g, ' ')}
+                          </Badge>
+                          <Badge variant="muted">
+                            {app.applicationRouteCode}
+                          </Badge>
+                        </div>
 
-      {/* Open Admission Windows & Notifications */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <Card className="rounded-2xl border-slate-200/80 shadow-xs lg:col-span-7">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent">
-                <CalendarClock className="h-4 w-4" />
-              </span>
-              Open Admission Windows
-            </CardTitle>
-            <CardDescription>
-              Start a new application for an active academic year and route.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {windowsQuery.isLoading ? (
-              <Skeleton className="h-24 w-full rounded-xl" />
-            ) : openWindows.length === 0 ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-sm text-amber-900">
-                No admission windows are currently open. Please check back when
-                the university publishes the schedule.
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between text-[11px] text-foreground-muted">
+                            <span>
+                              {app.academicYear?.name || 'Academic Year'} ·
+                              Updated {formatDateTimeIST(app.updatedAt)}
+                            </span>
+                            <span className="font-bold tabular-nums text-primary">
+                              {app.completionPercentage}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#15314B] to-[#0F8B8D] transition-all"
+                              style={{
+                                width: `${Math.min(100, Math.max(4, app.completionPercentage))}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      <Link
+                        to={`/student/applications/${app.publicId}`}
+                        className="shrink-0"
+                      >
+                        <Button
+                          size="sm"
+                          className="w-full rounded-xl sm:w-auto"
+                        >
+                          {app.status === 'DRAFT' ||
+                          app.status === 'READY_FOR_SUBMISSION'
+                            ? 'Continue'
+                            : 'View Details'}
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Open Admission Windows */}
+          <Card className="overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-2xs">
+            <CardHeader className="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                  <CalendarClock className="h-4 w-4" />
+                </span>
+                Open Admission Windows
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Active FYUGP admission windows currently accepting applications.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-5">
+              {windowsQuery.isLoading ? (
+                <Skeleton className="h-20 w-full rounded-xl" />
+              ) : openWindows.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 p-4 text-center text-xs text-foreground-muted">
+                  No admission application windows are currently open.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {openWindows.map((win) => {
+                    const existingApp = apps.find(
+                      (a) =>
+                        a.applicationRouteCode === win.applicationRouteCode &&
+                        (!win.academicYear?.publicId ||
+                          a.academicYear?.publicId ===
+                            win.academicYear.publicId),
+                    );
+                    const isDraft =
+                      existingApp &&
+                      (existingApp.status === 'DRAFT' ||
+                        existingApp.status === 'READY_FOR_SUBMISSION');
+                    return (
+                      <div
+                        key={win.publicId}
+                        className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:flex-row sm:items-center"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-semibold text-foreground">
+                              {win.routeName}
+                            </p>
+                            <Badge variant="success">OPEN</Badge>
+                            {existingApp && (
+                              <Badge variant="accent">
+                                Applied · {existingApp.applicationNumber}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-foreground-muted">
+                            {win.academicYear?.name} · Closes{' '}
+                            <span className="font-medium text-foreground">
+                              {formatDateTimeIST(win.closesAt)}
+                            </span>
+                          </p>
+                        </div>
+                        {existingApp ? (
+                          <Link
+                            to={`/student/applications/${existingApp.publicId}`}
+                            className="shrink-0"
+                          >
+                            <Button
+                              size="sm"
+                              variant={isDraft ? 'primary' : 'outline'}
+                              className="w-full rounded-xl sm:w-auto"
+                            >
+                              {isDraft ? 'Continue Application' : 'View Application'}
+                              <ArrowRight className="h-4 w-4" />
+                            </Button>
+                          </Link>
+                        ) : (
+                          <Button
+                            size="sm"
+                            className="rounded-xl"
+                            loading={startAppMutation.isPending}
+                            onClick={() =>
+                              startAppMutation.mutate({
+                                academicYearPublicId: win.academicYear!.publicId,
+                                applicationRouteCode: win.applicationRouteCode,
+                              })
+                            }
+                          >
+                            <Plus className="h-4 w-4" />
+                            Start Application
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column (4 cols): Corrections/Refunds Callout + Notifications */}
+        <div className="space-y-5 lg:col-span-4">
+          {/* Post-Submission Services Card */}
+          <Card className="overflow-hidden rounded-2xl border-violet-200/80 bg-gradient-to-br from-violet-50/90 via-white to-teal-50/60 shadow-2xs">
+            <CardContent className="space-y-3 p-5">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-xs">
+                  <SlidersHorizontal className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-foreground">
+                    Requests &amp; Fee Refunds
+                  </p>
+                  <p className="text-[11px] text-foreground-muted">
+                    Post-submission student services
+                  </p>
+                </div>
               </div>
-            ) : (
-              openWindows.map((w) => {
-                const alreadyStarted = apps.some(
-                  (a) =>
-                    a.academicYear?.publicId === w.academicYear?.publicId &&
-                    a.applicationRouteCode === w.applicationRouteCode,
-                );
-                return (
-                  <div
-                    key={w.publicId}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 sm:flex-row sm:items-center"
-                  >
-                    <div className="space-y-1">
-                      <p className="font-semibold text-foreground">
-                        {w.routeName}
+              <ul className="space-y-1.5 text-xs text-slate-700">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-violet-600" />
+                  Correction Fee (₹250 · SBI e-Pay)
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-violet-600" />
+                  Reconsider, Option Change &amp; Profile Edit
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  Fee Refund Request with Bank Details
+                </li>
+              </ul>
+              <Link to={ROUTE_PATHS.STUDENT_CORRECTIONS} className="block pt-1">
+                <Button size="sm" className="w-full rounded-xl">
+                  Open Requests &amp; Refunds
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Recent Notifications */}
+          <Card className="overflow-hidden rounded-2xl border-slate-200/80 bg-white shadow-2xs">
+            <CardHeader className="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+              <CardTitle className="flex items-center gap-2 text-base font-bold">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                  <Bell className="h-4 w-4" />
+                </span>
+                Recent Updates
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4">
+              {notifQuery.isLoading ? (
+                <Skeleton className="h-24 w-full rounded-xl" />
+              ) : (notifQuery.data || []).length === 0 ? (
+                <p className="py-4 text-center text-xs text-foreground-muted">
+                  No notifications yet.
+                </p>
+              ) : (
+                <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                  {(notifQuery.data || []).slice(0, 8).map((n) => (
+                    <div
+                      key={n.publicId}
+                      className="rounded-xl border-l-2 border-l-primary border border-slate-100 bg-slate-50/60 p-3 text-xs"
+                    >
+                      <p className="font-semibold text-foreground">{n.title}</p>
+                      <p className="mt-0.5 leading-relaxed text-slate-600">
+                        {n.message}
                       </p>
-                      <p className="text-xs text-foreground-muted">
-                        {w.academicYear?.name} · Closes:{' '}
-                        <span className="font-medium text-foreground">
-                          {formatDateTimeIST(w.closesAt)}
-                        </span>
+                      <p className="mt-1 text-[10px] tabular-nums text-foreground-muted">
+                        {formatDateTimeIST(n.createdAt)}
                       </p>
                     </div>
-                    {alreadyStarted ? (
-                      <Badge variant="success" className="w-fit gap-1">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Started
-                      </Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        className="w-full sm:w-auto"
-                        loading={startAppMutation.isPending}
-                        onClick={() =>
-                          w.academicYear &&
-                          startAppMutation.mutate({
-                            academicYearPublicId: w.academicYear.publicId,
-                            applicationRouteCode: w.applicationRouteCode,
-                          })
-                        }
-                      >
-                        <Plus className="h-4 w-4" />
-                        Start Application
-                      </Button>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="rounded-2xl border-slate-200/80 shadow-xs lg:col-span-5">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 text-secondaryAccent">
-                <Bell className="h-4 w-4" />
-              </span>
-              Recent Notifications
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {(notifQuery.data || []).length === 0 ? (
-              <p className="text-sm text-foreground-muted">
-                No notifications yet.
-              </p>
-            ) : (
-              <ul className="space-y-3 text-sm">
-                {(notifQuery.data || []).slice(0, 6).map((n) => (
-                  <li
-                    key={n.publicId}
-                    className="relative rounded-xl border border-slate-200/70 bg-slate-50/60 p-3 pl-4"
-                  >
-                    <span className="absolute bottom-3 left-0 top-3 w-1 rounded-r-full bg-accent" />
-                    <p className="text-xs font-semibold text-foreground">
-                      {n.title}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-foreground-muted">
-                      {n.message}
-                    </p>
-                    <p className="mt-1.5 text-[11px] tabular-nums text-foreground-muted">
-                      {formatDateTimeIST(n.createdAt)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

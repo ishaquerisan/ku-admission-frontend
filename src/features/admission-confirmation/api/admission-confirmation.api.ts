@@ -371,10 +371,14 @@ export const admissionConfirmationApi = {
     return res.data.data;
   },
 
-  async resolveDefectMemo(memoPublicId: string, resolutionRemarks?: string) {
+  async resolveDefectMemo(
+    memoPublicId: string,
+    resolutionRemarks?: string,
+    reAdmitToSameCollege = true,
+  ) {
     const res = await apiClient.post<ApiSuccessResponse<unknown>>(
       `/college/defect-memos/${memoPublicId}/resolve`,
-      { resolutionRemarks },
+      { resolutionRemarks, reAdmitToSameCollege },
     );
     return res.data.data;
   },

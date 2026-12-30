@@ -152,7 +152,6 @@ export function AllotmentWorkspacePage() {
     mutationFn: ({ roundId, mode }: { roundId: string; mode: 'TRIAL' | 'OFFICIAL' }) => {
       const payload = {
         rankListBatchPublicId: selectedRankBatchId || undefined,
-        useCurrentSeatMatrixAsVacancy: true,
       };
       return mode === 'TRIAL'
         ? allotmentApi.runTrial(roundId, payload)
@@ -273,40 +272,49 @@ export function AllotmentWorkspacePage() {
           </CardContent>
         </Card>
 
-        {/* 2. Vacancy Seat Matrix (Default: Current Published Seat Matrix) */}
+        {/* 2. Unified Live Vacancy Seat Matrix (All Rounds: 1st, 2nd, 3rd...) */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between text-sm">
               <span className="flex items-center gap-2">
                 <Database className="h-4 w-4 text-primary" />
-                2. Vacancy Seat Matrix (First Allotment Default)
+                2. Live Vacancy Seat Matrix (Unified Engine)
               </span>
-              <Badge variant="accent">Current Seat Matrix</Badge>
+              <Badge variant="accent">
+                {(vacancyMatrixQuery.data?.permanentlyJoinedSeats ?? 0) === 0
+                  ? 'Full Vacancy'
+                  : 'Live Updated'}
+              </Badge>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-xs text-foreground-muted">
-              Initialized directly from the current published Seat Matrix (100% of published seats
-              available as vacant for First Allotment).
+              {vacancyMatrixQuery.data?.note ??
+                'Automatically deducts Permanently Joined seats. Considers Temp-Joined (for upgrade), Unallotted, and Reconsider-Approved students in every round.'}
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <div className="rounded-md bg-surface-muted/60 px-3 py-2">
-                <div className="text-[11px] text-foreground-muted">College-Courses</div>
+                <div className="text-[11px] text-foreground-muted">Published Seats</div>
                 <div className="text-base font-bold tabular-nums">
-                  {vacancyMatrixQuery.data?.totalOfferings ?? 0}
-                </div>
-              </div>
-              <div className="rounded-md bg-surface-muted/60 px-3 py-2">
-                <div className="text-[11px] text-foreground-muted">Total Vacant Seats</div>
-                <div className="text-base font-bold tabular-nums text-primary">
                   {vacancyMatrixQuery.data?.totalSeats ?? 0}
                 </div>
               </div>
               <div className="rounded-md bg-surface-muted/60 px-3 py-2">
-                <div className="text-[11px] text-foreground-muted">Regular / Addl.</div>
-                <div className="text-sm font-semibold tabular-nums">
-                  {vacancyMatrixQuery.data?.totalRegularSeats ?? 0} /{' '}
-                  {vacancyMatrixQuery.data?.totalAdditionalSeats ?? 0}
+                <div className="text-[11px] text-foreground-muted">Perm. Joined</div>
+                <div className="text-base font-bold tabular-nums text-emerald-700">
+                  {vacancyMatrixQuery.data?.permanentlyJoinedSeats ?? 0}
+                </div>
+              </div>
+              <div className="rounded-md bg-surface-muted/60 px-3 py-2">
+                <div className="text-[11px] text-foreground-muted">Temp. Joined</div>
+                <div className="text-base font-bold tabular-nums text-amber-700">
+                  {vacancyMatrixQuery.data?.temporarilyJoinedSeats ?? 0}
+                </div>
+              </div>
+              <div className="rounded-md bg-surface-muted/60 px-3 py-2">
+                <div className="text-[11px] text-foreground-muted">Available Vacant</div>
+                <div className="text-base font-bold tabular-nums text-primary">
+                  {vacancyMatrixQuery.data?.totalVacantSeats ?? vacancyMatrixQuery.data?.totalSeats ?? 0}
                 </div>
               </div>
             </div>

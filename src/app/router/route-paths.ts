@@ -10,6 +10,7 @@ export const ROUTE_PATHS = {
   // Level 1
   USERS: '/users',
   USER_DETAILS: '/users/:publicId',
+  SECTION_STAFF: '/section-staff',
   ROLES: '/roles',
   ROLE_DETAILS: '/roles/:publicId',
   ACADEMIC_YEARS: '/academic-years',
@@ -55,6 +56,8 @@ export const ROUTE_PATHS = {
   ADMISSION_CONFIRMATION: '/admission-confirmation',
   // Level 10 — College Admission, Verification, Spot Admissions & Section Messaging
   COLLEGE_OPERATIONS: '/college-operations',
+  // Level 11 — Section Administration & Special Admission Routes
+  SECTION_ADMINISTRATION: '/section-administration',
   // Portals
   COLLEGE_HOME: '/college',
   STUDENT_HOME: '/student',
@@ -62,6 +65,7 @@ export const ROUTE_PATHS = {
   STUDENT_OPTIONS_INDEX: '/student/options-index-marks',
   STUDENT_RANK_LISTS: '/student/rank-lists',
   STUDENT_ALLOTMENT: '/student/allotment',
+  STUDENT_CORRECTIONS: '/student/corrections',
   STUDENT_APPLICATION_WIZARD: '/student/applications/:applicationPublicId',
   STUDENT_ELIGIBILITY_PREVIEW: '/student/applications/:applicationPublicId/preview-eligibility',
 } as const;

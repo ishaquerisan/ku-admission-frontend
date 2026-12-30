@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Activity,
   BookMarked,
   BookOpen,
   Building,
@@ -11,8 +12,11 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
   Eye,
+  FilePenLine,
   FileWarning,
+  FlaskConical,
   FolderKanban,
   GraduationCap,
   Layers,
@@ -21,12 +25,16 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  ReceiptIndianRupee,
   ScrollText,
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Tags,
+  UserCheck,
   UserCircle2,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -71,89 +79,75 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
   const code = (streamCode || 'UG').toUpperCase();
   const label = getStreamDisplayLabel(code);
 
-  const qualificationGroup: NavGroup =
+  const qualificationItems: NavItem[] =
     code === 'UG'
-      ? {
-          id: 'qualification',
-          title: 'UG Qualification (+2 / HSE)',
-          sectionScope: 'stream',
-          items: [
+      ? [
+          {
+            label: 'Education Boards (+2)',
+            to: ROUTE_PATHS.EDUCATION_BOARDS,
+            icon: GraduationCap,
+            permission: PERMISSIONS.EDUCATION_BOARDS_READ,
+          },
+          {
+            label: '+2 Academic Streams',
+            to: ROUTE_PATHS.ACADEMIC_STREAMS,
+            icon: Layers,
+            permission: PERMISSIONS.ACADEMIC_STREAMS_READ,
+          },
+          {
+            label: 'Subject Master',
+            to: ROUTE_PATHS.ACADEMIC_SUBJECTS,
+            icon: BookMarked,
+            permission: PERMISSIONS.ACADEMIC_SUBJECTS_READ,
+          },
+          {
+            label: 'Board-Stream Subjects',
+            to: ROUTE_PATHS.BOARD_STREAM_SUBJECTS,
+            icon: Link2,
+            permission: PERMISSIONS.BOARD_STREAM_SUBJECTS_READ,
+          },
+          {
+            label: 'Student Config Preview',
+            to: ROUTE_PATHS.STUDENT_CONFIG_PREVIEW,
+            icon: Eye,
+            permission: PERMISSIONS.ADMISSION_CONFIG_READ_PUBLIC,
+          },
+        ]
+      : code === 'PG' || code === 'PG_DEPT'
+        ? [
             {
-              label: 'Education Boards (+2)',
-              to: ROUTE_PATHS.EDUCATION_BOARDS,
-              icon: GraduationCap,
-              permission: PERMISSIONS.EDUCATION_BOARDS_READ,
-            },
-            {
-              label: '+2 Academic Streams',
+              label: 'Qualifying Degree Streams',
               to: ROUTE_PATHS.ACADEMIC_STREAMS,
               icon: Layers,
               permission: PERMISSIONS.ACADEMIC_STREAMS_READ,
             },
             {
-              label: 'Subject Master',
+              label: 'Degree / Core Subjects',
               to: ROUTE_PATHS.ACADEMIC_SUBJECTS,
               icon: BookMarked,
               permission: PERMISSIONS.ACADEMIC_SUBJECTS_READ,
             },
+          ]
+        : [
             {
-              label: 'Board-Stream Subjects',
-              to: ROUTE_PATHS.BOARD_STREAM_SUBJECTS,
-              icon: Link2,
-              permission: PERMISSIONS.BOARD_STREAM_SUBJECTS_READ,
+              label: 'Qualifying Streams',
+              to: ROUTE_PATHS.ACADEMIC_STREAMS,
+              icon: Layers,
+              permission: PERMISSIONS.ACADEMIC_STREAMS_READ,
             },
             {
-              label: 'Student Config Preview',
-              to: ROUTE_PATHS.STUDENT_CONFIG_PREVIEW,
-              icon: Eye,
-              permission: PERMISSIONS.ADMISSION_CONFIG_READ_PUBLIC,
+              label: 'Optional / Core Subjects',
+              to: ROUTE_PATHS.ACADEMIC_SUBJECTS,
+              icon: BookMarked,
+              permission: PERMISSIONS.ACADEMIC_SUBJECTS_READ,
             },
-          ],
-        }
-      : code === 'PG' || code === 'PG_DEPT'
-        ? {
-            id: 'qualification',
-            title: `${label} Qualification (UG Degree)`,
-            sectionScope: 'stream',
-            items: [
-              {
-                label: 'Qualifying Degree Streams',
-                to: ROUTE_PATHS.ACADEMIC_STREAMS,
-                icon: Layers,
-                permission: PERMISSIONS.ACADEMIC_STREAMS_READ,
-              },
-              {
-                label: 'Degree / Core Subjects',
-                to: ROUTE_PATHS.ACADEMIC_SUBJECTS,
-                icon: BookMarked,
-                permission: PERMISSIONS.ACADEMIC_SUBJECTS_READ,
-              },
-            ],
-          }
-        : {
-            id: 'qualification',
-            title: `${label} Qualification Setup`,
-            sectionScope: 'stream',
-            items: [
-              {
-                label: 'Qualifying Streams',
-                to: ROUTE_PATHS.ACADEMIC_STREAMS,
-                icon: Layers,
-                permission: PERMISSIONS.ACADEMIC_STREAMS_READ,
-              },
-              {
-                label: 'Optional / Core Subjects',
-                to: ROUTE_PATHS.ACADEMIC_SUBJECTS,
-                icon: BookMarked,
-                permission: PERMISSIONS.ACADEMIC_SUBJECTS_READ,
-              },
-            ],
-          };
+          ];
 
   return [
+    // 1. Most Used Daily — Dashboard, Live Stats & Student Applications
     {
-      id: 'workspace',
-      title: `${label} Workspace`,
+      id: 'daily-workspace',
+      title: `${label} Overview & Applications`,
       sectionScope: 'stream',
       items: [
         {
@@ -163,18 +157,43 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           permission: PERMISSIONS.DASHBOARD_READ,
         },
         {
+          label: 'Live Statistics & Work Queue',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=overview`,
+          icon: Activity,
+          permission: PERMISSIONS.SECTION_STATISTICS_VIEW,
+        },
+        {
           label: `${label} Applications`,
           to: ROUTE_PATHS.ADMIN_APPLICATIONS,
           icon: ScrollText,
           permission: PERMISSIONS.APPLICATIONS_READ,
         },
+        {
+          label: 'Student Verification & Profile Edit',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=students`,
+          icon: UserCheck,
+          permission: PERMISSIONS.SECTION_STUDENTS_VIEW,
+        },
+        {
+          label: 'Correction Requests',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=corrections`,
+          icon: FilePenLine,
+          permission: PERMISSIONS.SECTION_CORRECTIONS_PROCESS,
+        },
       ],
     },
+    // 2. Core Admission Pipeline — Step-by-Step Processing
     {
-      id: 'pipeline',
-      title: `${label} Admission Pipeline`,
+      id: 'admission-process',
+      title: `${label} Allotment & Admission`,
       sectionScope: 'stream',
       items: [
+        {
+          label: `${label} Index Calculation`,
+          to: ROUTE_PATHS.COURSE_EVALUATIONS,
+          icon: Calculator,
+          permission: PERMISSIONS.COURSE_EVALUATIONS_READ,
+        },
         {
           label: `${label} Seat Matrix Generation`,
           to: ROUTE_PATHS.SEAT_MATRIX_WORKSPACE,
@@ -200,12 +219,6 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           permission: PERMISSIONS.ADMISSION_CONFIRMATION_VIEW,
         },
         {
-          label: `${label} Defect Memos`,
-          to: `${ROUTE_PATHS.ADMISSION_CONFIRMATION}?tab=defects`,
-          icon: FileWarning,
-          permission: PERMISSIONS.ADMISSION_CONFIRMATION_VIEW,
-        },
-        {
           label: `${label} College Ops, Spot & Messages`,
           to: ROUTE_PATHS.COLLEGE_OPERATIONS,
           icon: Building2,
@@ -213,11 +226,56 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
         },
       ],
     },
+    // 3. Memos, Refunds & Special Cases
     {
-      id: 'programmes',
-      title: `${label} Programmes`,
+      id: 'memos-refunds-special',
+      title: `${label} Memos, Refunds & Special`,
       sectionScope: 'stream',
       items: [
+        {
+          label: `${label} Defect Memos & Re-Admit`,
+          to: `${ROUTE_PATHS.ADMISSION_CONFIRMATION}?tab=defects`,
+          icon: FileWarning,
+          permission: PERMISSIONS.ADMISSION_CONFIRMATION_VIEW,
+        },
+        {
+          label: 'Reconsider Requests',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=memos`,
+          icon: ClipboardCheck,
+          permission: PERMISSIONS.SECTION_MEMOS_ISSUE,
+        },
+        {
+          label: 'Refunds (L9)',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=refunds`,
+          icon: ReceiptIndianRupee,
+          permission: PERMISSIONS.SECTION_REFUNDS_VIEW,
+        },
+        {
+          label: 'Special Routes (Sports / Community)',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=special-routes`,
+          icon: Sparkles,
+          permission: PERMISSIONS.SECTION_SPECIAL_ADMISSIONS_MANAGE,
+        },
+        {
+          label: 'Trial Registration (Sandbox)',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=trial`,
+          icon: FlaskConical,
+          permission: PERMISSIONS.SECTION_TRIAL_REGISTRATION_MANAGE,
+        },
+      ],
+    },
+    // 4. Colleges & Courses — All Institution & Programme Masters Together
+    {
+      id: 'colleges-courses',
+      title: 'Colleges & Courses',
+      sectionScope: 'common',
+      items: [
+        {
+          label: 'Colleges',
+          to: ROUTE_PATHS.COLLEGES,
+          icon: Building2,
+          permission: PERMISSIONS.COLLEGES_READ,
+        },
         {
           label: `${label} Courses / Programmes`,
           to: ROUTE_PATHS.COURSES,
@@ -230,50 +288,11 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           icon: Link2,
           permission: PERMISSIONS.COLLEGE_COURSE_OFFERINGS_READ,
         },
-      ],
-    },
-    {
-      id: 'eligibility',
-      title: `${label} Eligibility & Index`,
-      sectionScope: 'stream',
-      items: [
-        {
-          label: `${label} Eligibility Rules`,
-          to: ROUTE_PATHS.COURSE_ELIGIBILITY_RULES,
-          icon: ShieldCheck,
-          permission: PERMISSIONS.ELIGIBILITY_RULES_READ,
-        },
-        {
-          label: `${label} Course Index Rules`,
-          to: ROUTE_PATHS.INDEX_CALCULATION_RULES,
-          icon: Calculator,
-          permission: PERMISSIONS.ELIGIBILITY_RULES_READ,
-        },
-        {
-          label: `${label} Index Calculation`,
-          to: ROUTE_PATHS.COURSE_EVALUATIONS,
-          icon: ListChecks,
-          permission: PERMISSIONS.COURSE_EVALUATIONS_READ,
-        },
-      ],
-    },
-    qualificationGroup,
-    {
-      id: 'institution',
-      title: 'Institution Masters',
-      sectionScope: 'common',
-      items: [
         {
           label: 'University Profile',
           to: ROUTE_PATHS.UNIVERSITY_PROFILE,
           icon: Building,
           permission: PERMISSIONS.UNIVERSITY_PROFILE_READ,
-        },
-        {
-          label: 'Colleges (Shared)',
-          to: ROUTE_PATHS.COLLEGES,
-          icon: Building2,
-          permission: PERMISSIONS.COLLEGES_READ,
         },
         {
           label: 'College Types',
@@ -295,22 +314,38 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
         },
       ],
     },
+    // 5. Rules & Qualification Setup
     {
-      id: 'platform',
-      title: 'Platform & Access',
+      id: 'rules-qualification',
+      title: `${label} Rules & Qualification`,
+      sectionScope: 'stream',
+      items: [
+        {
+          label: `${label} Eligibility Rules`,
+          to: ROUTE_PATHS.COURSE_ELIGIBILITY_RULES,
+          icon: ShieldCheck,
+          permission: PERMISSIONS.ELIGIBILITY_RULES_READ,
+        },
+        {
+          label: `${label} Course Index Rules`,
+          to: ROUTE_PATHS.INDEX_CALCULATION_RULES,
+          icon: Calculator,
+          permission: PERMISSIONS.ELIGIBILITY_RULES_READ,
+        },
+        ...qualificationItems,
+      ],
+    },
+    // 6. Staff, Users & System Settings
+    {
+      id: 'staff-system',
+      title: 'Staff, Users & System',
       sectionScope: 'common',
       items: [
         {
-          label: 'Academic Years',
-          to: ROUTE_PATHS.ACADEMIC_YEARS,
-          icon: CalendarRange,
-          permission: PERMISSIONS.ACADEMIC_YEARS_READ,
-        },
-        {
-          label: 'Multi-Admission Setup',
-          to: ROUTE_PATHS.MULTI_ADMISSION_SETUP,
-          icon: Layers,
-          permission: PERMISSIONS.ADMISSION_TYPES_READ,
+          label: 'Section Staff & Permissions',
+          to: ROUTE_PATHS.SECTION_STAFF,
+          icon: UserCog,
+          permission: PERMISSIONS.USERS_READ,
         },
         {
           label: 'Users',
@@ -323,6 +358,18 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           to: ROUTE_PATHS.ROLES,
           icon: ShieldCheck,
           permission: PERMISSIONS.ROLES_READ,
+        },
+        {
+          label: 'Academic Years',
+          to: ROUTE_PATHS.ACADEMIC_YEARS,
+          icon: CalendarRange,
+          permission: PERMISSIONS.ACADEMIC_YEARS_READ,
+        },
+        {
+          label: 'Multi-Admission Setup',
+          to: ROUTE_PATHS.MULTI_ADMISSION_SETUP,
+          icon: Layers,
+          permission: PERMISSIONS.ADMISSION_TYPES_READ,
         },
         {
           label: 'System Settings',
@@ -365,8 +412,24 @@ function getBreadcrumbParts(
     return [`${streamLabel} Pipeline`, 'Allotment Engine (IGCVR)'];
   if (pathname.startsWith('/admission-confirmation')) {
     const tab = new URLSearchParams(search).get('tab');
-    if (tab === 'defects') return [`${streamLabel} Pipeline`, 'Defect Memos'];
+    if (tab === 'defects') return [`${streamLabel} Memos`, 'Defect Memos & Re-Admit'];
     return [`${streamLabel} Pipeline`, 'Confirmation & Joining'];
+  }
+  if (pathname.startsWith('/section-administration')) {
+    const tab = new URLSearchParams(search).get('tab');
+    const tabLabels: Record<string, string> = {
+      overview: 'Live Statistics & Work Queue',
+      students: 'Student Verification & Profile Edit',
+      corrections: 'Correction Requests',
+      refunds: 'Refunds (L9)',
+      trial: 'Trial Registration (Sandbox)',
+      memos: 'Reconsider Requests',
+      'special-routes': 'Special Admission Routes',
+    };
+    return [
+      `${streamLabel} Section Module`,
+      (tab && tabLabels[tab]) || 'Live Statistics & Work Queue',
+    ];
   }
   if (pathname.startsWith('/college-operations'))
     return [`${streamLabel} Pipeline`, 'College Ops, Spot & Messages'];
@@ -382,6 +445,8 @@ function getBreadcrumbParts(
   if (pathname.startsWith('/university-profile'))
     return ['Institution Masters', 'University Profile'];
   if (pathname.startsWith('/users')) return ['Platform & Access', 'Users'];
+  if (pathname.startsWith('/section-staff'))
+    return ['Platform & Access', 'Section Staff & Permissions'];
   if (pathname.startsWith('/roles')) return ['Platform & Access', 'Roles & Permissions'];
   if (pathname.startsWith('/academic-years')) return ['Platform & Access', 'Academic Years'];
   if (pathname.startsWith('/multi-admission-setup'))
@@ -619,7 +684,10 @@ export function AdminLayout() {
                           className={({ isActive }) => {
                             const effectiveActive = hasQuery
                               ? location.pathname === itemPath &&
-                                location.search === `?${itemQuery}`
+                                (location.search === `?${itemQuery}` ||
+                                  (itemPath === ROUTE_PATHS.SECTION_ADMINISTRATION &&
+                                    itemQuery === 'tab=overview' &&
+                                    !location.search))
                               : itemPath === ROUTE_PATHS.ADMISSION_CONFIRMATION
                                 ? isActive && !isDefectsRoute
                                 : isActive;
