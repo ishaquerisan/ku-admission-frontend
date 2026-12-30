@@ -64,8 +64,8 @@ export function AdmissionConfirmationWorkspacePage() {
     const paramTab = searchParams.get('tab') as WorkspaceTab | null;
     if (paramTab && ['students', 'defects', 'fees', 'payments'].includes(paramTab)) {
       setTab(paramTab);
-    } else if (!paramTab && tab === 'defects') {
-      setTab('students');
+    } else if (!paramTab) {
+      setTab((prev) => (prev === 'defects' ? 'students' : prev));
     }
   }, [searchParams]);
 
@@ -295,7 +295,10 @@ export function AdmissionConfirmationWorkspacePage() {
     onError: (e) => toast.error(extractErrorMessage(e)),
   });
 
-  const allStudents = studentsQuery.data ?? [];
+  const allStudents = React.useMemo(
+    () => studentsQuery.data ?? [],
+    [studentsQuery.data],
+  );
 
   // Flatten all defect memos across allotted students for the separate Defect Memos section
   const allDefectMemos = React.useMemo(() => {

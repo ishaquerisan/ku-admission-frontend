@@ -53,13 +53,6 @@ export const academicYearsApi = {
     };
   },
 
-  async getById(publicId: string): Promise<AcademicYearItem> {
-    const res = await apiClient.get<ApiSuccessResponse<AcademicYearItem>>(
-      `/academic-years/${publicId}`,
-    );
-    return res.data.data;
-  },
-
   async create(payload: CreateAcademicYearPayload): Promise<AcademicYearItem> {
     const res = await apiClient.post<ApiSuccessResponse<AcademicYearItem>>(
       '/academic-years',

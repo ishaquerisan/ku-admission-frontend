@@ -33,21 +33,6 @@ export interface CourseItem {
   updatedAt: string;
 }
 
-export interface EligibilityProfile {
-  publicId: string;
-  qualifyingExamGroup: string;
-  acceptedBoardGroup: string | null;
-  acceptedStreamGroup: string | null;
-  mandatorySubjectsEnabled: boolean;
-  minimumAggregateEnabled: boolean;
-  minimumAggregateValue: number | null;
-  officialReference: string | null;
-  remarks: string | null;
-  status: 'DRAFT' | 'ACTIVE' | 'RETIRED';
-  versionNumber: number;
-  updatedAt: string;
-}
-
 export const coursesApi = {
   async listCategories(): Promise<LookupItem[]> {
     const res = await apiClient.get<ApiSuccessResponse<LookupItem[]>>('/programme-categories');
@@ -79,14 +64,6 @@ export const coursesApi = {
   },
   async updateStatus(publicId: string, status: CourseStatus): Promise<CourseItem> {
     const res = await apiClient.patch<ApiSuccessResponse<CourseItem>>(`/courses/${publicId}/status`, { status });
-    return res.data.data;
-  },
-  async getEligibilityProfile(publicId: string): Promise<EligibilityProfile | null> {
-    const res = await apiClient.get<ApiSuccessResponse<EligibilityProfile | null>>(`/courses/${publicId}/eligibility-profile`);
-    return res.data.data;
-  },
-  async upsertEligibilityProfile(publicId: string, payload: Record<string, unknown>): Promise<EligibilityProfile> {
-    const res = await apiClient.put<ApiSuccessResponse<EligibilityProfile>>(`/courses/${publicId}/eligibility-profile`, payload);
     return res.data.data;
   },
 };

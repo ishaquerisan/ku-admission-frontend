@@ -285,7 +285,10 @@ export function AdminEditApplicationModal({
   const totalMax = marks.reduce((sum, m) => sum + m.maximumMarks, 0);
   const pct = totalMax > 0 ? ((totalObtained / totalMax) * 100).toFixed(2) : null;
 
-  const availableOfferings = availableOptionsQuery.data || [];
+  const availableOfferings = React.useMemo(
+    () => availableOptionsQuery.data || [],
+    [availableOptionsQuery.data],
+  );
   const distinctColleges = React.useMemo(() => {
     const map = new Map<string, { publicId: string; name: string; collegeCode: string }>();
     for (const off of availableOfferings) {

@@ -91,18 +91,6 @@ export interface RefundRequestItem {
   reconciledAt: string | null;
 }
 
-export interface TrialRegistrationItem {
-  publicId: string;
-  trialCode: string;
-  candidateName: string;
-  courseName: string;
-  samplePayload: Record<string, unknown>;
-  simulationResult: Record<string, unknown> | null;
-  status: string;
-  isTrialSandbox: boolean;
-  createdAt: string;
-}
-
 export interface SectionMemoItem {
   publicId: string;
   memoNumber: string;
@@ -157,22 +145,6 @@ export const sectionAdminApi = {
     return { items: res.data.data, meta: res.data.meta as PaginationMeta };
   },
 
-  async verifyProfile(
-    applicationPublicId: string,
-    payload: {
-      fieldOrSection: string;
-      outcome: string;
-      remarks: string;
-      evidenceReference?: string;
-    },
-  ) {
-    const res = await apiClient.post(
-      `/section/students/${applicationPublicId}/verify`,
-      payload,
-    );
-    return res.data.data;
-  },
-
   async controlledEditProfile(
     applicationPublicId: string,
     payload: {
@@ -194,17 +166,6 @@ export const sectionAdminApi = {
       '/section/correction-requests',
       { params: { status } },
     );
-    return res.data.data;
-  },
-
-  async createCorrection(payload: {
-    applicationPublicId: string;
-    fieldName: string;
-    requestedValue: string;
-    explanation: string;
-    affectsEligibilityOrIndex?: boolean;
-  }) {
-    const res = await apiClient.post('/section/correction-requests', payload);
     return res.data.data;
   },
 
@@ -240,23 +201,11 @@ export const sectionAdminApi = {
     return res.data.data;
   },
 
-  async listTrials(): Promise<TrialRegistrationItem[]> {
-    const res = await apiClient.get<ApiSuccessResponse<TrialRegistrationItem[]>>(
-      '/section/trial-registrations',
-    );
-    return res.data.data;
-  },
-
   async createTrial(payload: {
     candidateName: string;
     samplePayload: Record<string, unknown>;
   }) {
     const res = await apiClient.post('/section/trial-registrations', payload);
-    return res.data.data;
-  },
-
-  async archiveTrial(trialPublicId: string) {
-    const res = await apiClient.delete(`/section/trial-registrations/${trialPublicId}`);
     return res.data.data;
   },
 
@@ -282,14 +231,6 @@ export const sectionAdminApi = {
     }>
   > {
     const res = await apiClient.get('/section/student/reconsider-requests');
-    return res.data.data;
-  },
-
-  async submitStudentReconsiderRequest(payload: {
-    missedReasonCategory?: string;
-    reason: string;
-  }) {
-    const res = await apiClient.post('/section/student/reconsider-requests', payload);
     return res.data.data;
   },
 

@@ -103,7 +103,10 @@ export function AllotmentWorkspacePage() {
   );
 
   // Distinct college & course filter options for the Vacancy Seat Matrix table
-  const vacancyItems = vacancyMatrixQuery.data?.items ?? [];
+  const vacancyItems = React.useMemo(
+    () => vacancyMatrixQuery.data?.items ?? [],
+    [vacancyMatrixQuery.data?.items],
+  );
 
   const vacancyColleges = React.useMemo(() => {
     const map = new Map<string, string>();

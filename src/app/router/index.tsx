@@ -13,9 +13,9 @@ const CollegeLayout = React.lazy(() =>
   import('@/layouts/CollegeLayout').then((m) => ({ default: m.CollegeLayout })),
 );
 
-function lazyNamed<T extends Record<string, React.ComponentType<any>>>(
-  loader: () => Promise<T>,
-  exportName: keyof T,
+function lazyNamed<K extends string, P>(
+  loader: () => Promise<Record<K, React.ComponentType<P>>>,
+  exportName: K,
 ) {
   return React.lazy(() =>
     loader().then((m) => ({ default: m[exportName] })),

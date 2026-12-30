@@ -10,15 +10,7 @@ export function hasPermission(
   return user.permissions.includes(permission);
 }
 
-export function hasAnyPermission(
-  user: AuthUser | null | undefined,
-  permissions: string[],
-): boolean {
-  if (!user) return false;
-  return permissions.some((p) => user.permissions.includes(p));
-}
-
-export function hasRole(
+function hasRole(
   user: AuthUser | null | undefined,
   roleCode: string,
 ): boolean {

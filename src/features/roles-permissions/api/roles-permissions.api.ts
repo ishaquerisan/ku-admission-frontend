@@ -42,12 +42,6 @@ export interface CreateRolePayload {
   description?: string;
 }
 
-export interface UpdateRolePayload {
-  name?: string;
-  description?: string;
-  isActive?: boolean;
-}
-
 export const rolesPermissionsApi = {
   async listRoles(): Promise<RoleListItem[]> {
     const res = await apiClient.get<ApiSuccessResponse<RoleListItem[]>>('/roles');
@@ -64,17 +58,6 @@ export const rolesPermissionsApi = {
   async createRole(payload: CreateRolePayload): Promise<RoleDetail> {
     const res = await apiClient.post<ApiSuccessResponse<RoleDetail>>(
       '/roles',
-      payload,
-    );
-    return res.data.data;
-  },
-
-  async updateRole(
-    publicId: string,
-    payload: UpdateRolePayload,
-  ): Promise<RoleDetail> {
-    const res = await apiClient.patch<ApiSuccessResponse<RoleDetail>>(
-      `/roles/${publicId}`,
       payload,
     );
     return res.data.data;

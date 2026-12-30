@@ -57,10 +57,19 @@ export function SectionAdminWorkspacePage() {
   );
 
   React.useEffect(() => {
-    if (urlTab && validTabs.includes(urlTab) && urlTab !== tab) {
-      setTab(urlTab);
-    } else if (!urlTab && tab !== 'overview') {
-      setTab('overview');
+    const allowed: SectionTab[] = [
+      'overview',
+      'students',
+      'corrections',
+      'refunds',
+      'trial',
+      'memos',
+      'special-routes',
+    ];
+    if (urlTab && allowed.includes(urlTab)) {
+      setTab((prev) => (prev !== urlTab ? urlTab : prev));
+    } else if (!urlTab) {
+      setTab((prev) => (prev !== 'overview' ? 'overview' : prev));
     }
   }, [urlTab]);
 

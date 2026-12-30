@@ -28,10 +28,6 @@ export function setActiveAdmissionContext(
   activeAdmissionCyclePublicId = cyclePublicId || null;
 }
 
-export function getAccessToken(): string | null {
-  return inMemoryAccessToken;
-}
-
 export function registerUnauthorizedHandler(handler: () => void): void {
   onUnauthorizedCallback = handler;
 }

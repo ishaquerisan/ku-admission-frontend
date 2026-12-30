@@ -101,16 +101,6 @@ export interface PublicBoardItem {
   maximumSubjectCount?: number;
 }
 
-export interface PublicSchemeItem {
-  publicId: string;
-  schemeCode: string;
-  schemeName: string;
-  examinationType: string;
-  examYearFrom: number;
-  examYearTo: number | null;
-  versionNumber: number;
-}
-
 export interface PublicStreamItem {
   publicId: string;
   streamCode: string;
@@ -147,10 +137,6 @@ export const level3Api = {
     const res = await apiClient.patch<ApiSuccessResponse<EducationBoardItem>>(`/education-boards/${publicId}`, payload);
     return res.data.data;
   },
-  async updateBoardStatus(publicId: string, status: string): Promise<EducationBoardItem> {
-    const res = await apiClient.patch<ApiSuccessResponse<EducationBoardItem>>(`/education-boards/${publicId}/status`, { status });
-    return res.data.data;
-  },
 
   async listSchemes(params: Record<string, string | number | undefined>): Promise<PaginatedResponse<ExaminationSchemeItem>> {
     const res = await apiClient.get<ApiSuccessResponse<ExaminationSchemeItem[]>>('/examination-schemes', { params });
@@ -173,10 +159,6 @@ export const level3Api = {
     const res = await apiClient.post<ApiSuccessResponse<AcademicStreamItem>>('/academic-streams', payload);
     return res.data.data;
   },
-  async updateStreamStatus(publicId: string, isActive: boolean): Promise<AcademicStreamItem> {
-    const res = await apiClient.patch<ApiSuccessResponse<AcademicStreamItem>>(`/academic-streams/${publicId}/status`, { isActive });
-    return res.data.data;
-  },
 
   async listSubjects(params: Record<string, string | number | undefined>): Promise<PaginatedResponse<AcademicSubjectItem>> {
     const res = await apiClient.get<ApiSuccessResponse<AcademicSubjectItem[]>>('/academic-subjects', { params });
@@ -184,10 +166,6 @@ export const level3Api = {
   },
   async createSubject(payload: Record<string, unknown>): Promise<AcademicSubjectItem> {
     const res = await apiClient.post<ApiSuccessResponse<AcademicSubjectItem>>('/academic-subjects', payload);
-    return res.data.data;
-  },
-  async updateSubjectStatus(publicId: string, isActive: boolean): Promise<AcademicSubjectItem> {
-    const res = await apiClient.patch<ApiSuccessResponse<AcademicSubjectItem>>(`/academic-subjects/${publicId}/status`, { isActive });
     return res.data.data;
   },
 
@@ -225,22 +203,9 @@ export const level3Api = {
     const res = await apiClient.get<ApiSuccessResponse<PublicBoardItem[]>>('/public-admission-config/boards');
     return res.data.data;
   },
-  async getPublicSchemes(boardPublicId: string, examYear?: number): Promise<PublicSchemeItem[]> {
-    const res = await apiClient.get<ApiSuccessResponse<PublicSchemeItem[]>>(
-      `/public-admission-config/boards/${boardPublicId}/schemes`,
-      { params: examYear ? { examYear } : undefined },
-    );
-    return res.data.data;
-  },
   async getPublicStreamsByBoard(boardPublicId: string): Promise<PublicStreamItem[]> {
     const res = await apiClient.get<ApiSuccessResponse<PublicStreamItem[]>>(
       `/public-admission-config/boards/${boardPublicId}/streams`,
-    );
-    return res.data.data;
-  },
-  async getPublicStreams(schemePublicId: string): Promise<PublicStreamItem[]> {
-    const res = await apiClient.get<ApiSuccessResponse<PublicStreamItem[]>>(
-      `/public-admission-config/schemes/${schemePublicId}/streams`,
     );
     return res.data.data;
   },

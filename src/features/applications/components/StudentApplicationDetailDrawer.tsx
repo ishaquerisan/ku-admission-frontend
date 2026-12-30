@@ -96,7 +96,10 @@ export function StudentApplicationDetailDrawer({
   }, [open, application?.publicId]);
 
   const options = application?.options ?? [];
-  const indexEvaluations = application?.indexEvaluations ?? [];
+  const indexEvaluations = React.useMemo(
+    () => application?.indexEvaluations ?? [],
+    [application?.indexEvaluations],
+  );
   const subjectMarks = application?.academicRecord?.subjectMarks ?? [];
   const claims = application?.claims ?? [];
   const documents = application?.documents ?? [];

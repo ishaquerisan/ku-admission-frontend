@@ -244,7 +244,7 @@ export function CourseEligibilityRulesPage() {
   const subjects = subjectsQuery.data?.items || [];
   const conditionTypes = conditionMetaQuery.data?.conditionTypes || [];
   const customTemplates = conditionMetaQuery.data?.customTemplates || [];
-  const rules = rulesQuery.data || [];
+  const rules = React.useMemo(() => rulesQuery.data || [], [rulesQuery.data]);
 
   const activeRuleObj = rules.find((r) => r.publicId === selectedRulePublicId) || null;
   const selectedCourse =

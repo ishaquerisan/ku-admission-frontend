@@ -991,7 +991,8 @@ export function StudentApplicationWizardPage() {
 
   const saveExamMut = useMutation({
     mutationFn: () => {
-      const { schemePublicId: _ignoredScheme, ...restExam } = exam;
+      const restExam = { ...exam };
+      delete (restExam as { schemePublicId?: string }).schemePublicId;
       return applicationsApi.saveAcademicRecord(applicationPublicId, {
         ...restExam,
         expectedVersion: app?.version,

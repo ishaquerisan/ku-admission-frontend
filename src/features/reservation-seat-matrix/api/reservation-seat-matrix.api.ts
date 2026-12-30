@@ -107,66 +107,7 @@ export interface SimulationOutput {
   }>;
 }
 
-export interface SeatMatrixBatchItem {
-  publicId: string;
-  batchNumber: string;
-  generationMode: 'PREVIEW' | 'OFFICIAL';
-  status: string;
-  totalOfferings: number;
-  generatedCount: number;
-  needsReviewCount: number;
-  failedCount: number;
-  createdAt: string;
-}
-
-export interface SeatMatrixDetailRow {
-  publicId: string;
-  poolCode: string;
-  poolName: string;
-  seatType: 'REGULAR' | 'ADDITIONAL';
-  calculationBase: string;
-  percentageApplied: string | null;
-  unroundedValue: string;
-  allocatedSeatCount: number;
-  roundingAdjustment: string;
-  explanation: string | null;
-  category?: { code: string; name: string };
-  subcategory?: { code: string; name: string } | null;
-}
-
-export interface SeatMatrixItem {
-  publicId: string;
-  matrixVersion: number;
-  sanctionedIntake: number;
-  regularSeatTotal: number;
-  additionalSeatTotal: number;
-  grandTotal: number;
-  status: string;
-  validationIssues: string[] | null;
-  generatedAt: string;
-  offering?: {
-    publicId: string;
-    collegeCourse?: {
-      college?: { collegeCode: string; name: string; district: string };
-      course?: { programmeCode: string; programmeName: string };
-    };
-  };
-  policyVersion?: {
-    publicId: string;
-    versionNumber: number;
-    policySet?: { code: string; name: string };
-  } | null;
-  details?: SeatMatrixDetailRow[];
-}
-
 export const reservationSeatMatrixApi = {
-  async listCategories() {
-    const res = await apiClient.get<ApiSuccessResponse<ReservationCategoryItem[]>>(
-      '/reservation/categories',
-    );
-    return res.data.data;
-  },
-
   async listPolicySets() {
     const res = await apiClient.get<ApiSuccessResponse<PolicySetItem[]>>(
       '/reservation/policy-sets',
@@ -177,22 +118,6 @@ export const reservationSeatMatrixApi = {
   async createPolicySet(payload: { code: string; name: string; description?: string }) {
     const res = await apiClient.post<ApiSuccessResponse<PolicySetItem>>(
       '/reservation/policy-sets',
-      payload,
-    );
-    return res.data.data;
-  },
-
-  async createPolicyVersion(
-    setPublicId: string,
-    payload: {
-      academicYearPublicId: string;
-      roundingMethod?: string;
-      sourceReference?: string;
-      policyNotes?: string;
-    },
-  ) {
-    const res = await apiClient.post<ApiSuccessResponse<PolicyVersionItem>>(
-      `/reservation/policy-sets/${setPublicId}/versions`,
       payload,
     );
     return res.data.data;
@@ -213,13 +138,6 @@ export const reservationSeatMatrixApi = {
       `/reservation/policy-versions/${versionPublicId}`,
       payload,
     );
-    return res.data.data;
-  },
-
-  async validatePolicyVersion(versionPublicId: string) {
-    const res = await apiClient.post<
-      ApiSuccessResponse<{ isValid: boolean; errors: string[]; warnings: string[] }>
-    >(`/reservation/policy-versions/${versionPublicId}/validate`, {});
     return res.data.data;
   },
 
@@ -251,32 +169,6 @@ export const reservationSeatMatrixApi = {
     const res = await apiClient.post<ApiSuccessResponse<PolicyVersionItem>>(
       `/reservation/policy-versions/${versionPublicId}/publish`,
       {},
-    );
-    return res.data.data;
-  },
-
-  async listBatches(cyclePublicId: string) {
-    const res = await apiClient.get<ApiSuccessResponse<SeatMatrixBatchItem[]>>(
-      `/admission-cycles/${cyclePublicId}/seat-matrix/batches`,
-    );
-    return res.data.data;
-  },
-
-  async generatePreviewBatch(cyclePublicId: string, offeringPublicIds?: string[]) {
-    const res = await apiClient.post<ApiSuccessResponse<SeatMatrixBatchItem>>(
-      `/admission-cycles/${cyclePublicId}/seat-matrix/preview`,
-      offeringPublicIds && offeringPublicIds.length > 0 ? { offeringPublicIds } : {},
-    );
-    return res.data.data;
-  },
-
-  async generateOfficialBatch(cyclePublicId: string, offeringPublicIds?: string[]) {
-    const res = await apiClient.post<ApiSuccessResponse<SeatMatrixBatchItem>>(
-      `/admission-cycles/${cyclePublicId}/seat-matrix/batches`,
-      {
-        generationMode: 'OFFICIAL',
-        ...(offeringPublicIds && offeringPublicIds.length > 0 ? { offeringPublicIds } : {}),
-      },
     );
     return res.data.data;
   },
@@ -391,63 +283,6 @@ export const reservationSeatMatrixApi = {
         skippedOfferings: string[];
       }>
     >(`/admission-cycles/${cyclePublicId}/seat-matrix/auto-generate`, payload);
-    return res.data.data;
-  },
-
-  async listMatricesForCycle(cyclePublicId: string) {
-    const res = await apiClient.get<
-      ApiSuccessResponse<{
-        summary: {
-          totalMatrices: number;
-          publishedCount: number;
-          needsReviewCount: number;
-          totalSanctionedIntake: number;
-          totalRegularSeats: number;
-          totalAdditionalSeats: number;
-          totalGrandCapacity: number;
-        };
-        items: SeatMatrixItem[];
-      }>
-    >(`/admission-cycles/${cyclePublicId}/seat-matrices`);
-    return res.data.data;
-  },
-
-  async submitBatch(batchPublicId: string) {
-    const res = await apiClient.post<ApiSuccessResponse<SeatMatrixBatchItem>>(
-      `/seat-matrix/batches/${batchPublicId}/submit`,
-      {},
-    );
-    return res.data.data;
-  },
-
-  async approveBatch(batchPublicId: string) {
-    const res = await apiClient.post<ApiSuccessResponse<SeatMatrixBatchItem>>(
-      `/seat-matrix/batches/${batchPublicId}/approve`,
-      {},
-    );
-    return res.data.data;
-  },
-
-  async publishBatch(batchPublicId: string) {
-    const res = await apiClient.post<ApiSuccessResponse<SeatMatrixBatchItem>>(
-      `/seat-matrix/batches/${batchPublicId}/publish`,
-      {},
-    );
-    return res.data.data;
-  },
-
-  async resolveManualSeats(
-    matrixPublicId: string,
-    payload: {
-      allocations: Array<{ detailPublicId: string; allocatedSeatCount: number }>;
-      reason: string;
-      orderReference?: string;
-    },
-  ) {
-    const res = await apiClient.post<ApiSuccessResponse<SeatMatrixItem>>(
-      `/seat-matrix/${matrixPublicId}/resolve-manual-seats`,
-      payload,
-    );
     return res.data.data;
   },
 };

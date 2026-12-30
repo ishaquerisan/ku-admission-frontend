@@ -185,7 +185,10 @@ export function TrialStudentApplicationForm({
   const selectedStream = (streamsQuery.data ?? []).find(
     (s) => s.publicId === selectedStreamId,
   );
-  const subjects = subjectsQuery.data ?? [];
+  const subjects = React.useMemo(
+    () => subjectsQuery.data ?? [],
+    [subjectsQuery.data],
+  );
   const categories = categoriesQuery.data ?? [];
   const selectedCategoryObj = categories.find(
     (c) => c.code === selectedCategoryCode,

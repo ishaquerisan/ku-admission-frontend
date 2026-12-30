@@ -48,11 +48,4 @@ export const auditLogsApi = {
       meta: res.data.meta as PaginationMeta,
     };
   },
-
-  async getById(publicId: string): Promise<AuditLogRecord> {
-    const res = await apiClient.get<ApiSuccessResponse<AuditLogRecord>>(
-      `/audit-logs/${publicId}`,
-    );
-    return res.data.data;
-  },
 };

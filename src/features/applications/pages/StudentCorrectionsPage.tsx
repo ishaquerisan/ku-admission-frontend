@@ -103,7 +103,10 @@ export function StudentCorrectionsPage() {
   const hub = hubQuery.data;
   const app = hub?.application || null;
   const isPaid = Boolean(hub?.correctionFee?.isPaid);
-  const eligiblePayments = refundsQuery.data?.eligiblePayments || [];
+  const eligiblePayments = React.useMemo(
+    () => refundsQuery.data?.eligiblePayments || [],
+    [refundsQuery.data?.eligiblePayments],
+  );
   const refundRequests = refundsQuery.data?.refundRequests || [];
 
   // Refund request form state
@@ -300,7 +303,10 @@ export function StudentCorrectionsPage() {
     }, 60);
   };
 
-  const offerings = eligibleOfferingsQuery.data?.offerings || [];
+  const offerings = React.useMemo(
+    () => eligibleOfferingsQuery.data?.offerings || [],
+    [eligibleOfferingsQuery.data?.offerings],
+  );
   const offeringMap = React.useMemo(() => {
     const map = new Map<string, EligibleCollegeCourseOffering>();
     for (const o of offerings) {

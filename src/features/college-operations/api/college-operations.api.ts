@@ -398,17 +398,6 @@ export const collegeOperationsApi = {
     return res.data.data;
   },
 
-  async updateSpotSessionStatus(
-    sessionPublicId: string,
-    payload: { status: string; remarks?: string },
-  ) {
-    const res = await apiClient.patch(
-      `/college/spot-admissions/sessions/${sessionPublicId}/status`,
-      payload,
-    );
-    return res.data.data;
-  },
-
   async getSpotCandidates(
     sessionPublicId: string,
     params: { courseOfferingPublicId?: string; search?: string },
