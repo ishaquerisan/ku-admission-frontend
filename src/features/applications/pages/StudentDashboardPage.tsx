@@ -1,9 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ArrowRight,
   Award,
   Bell,
+  Building2,
   CalendarClock,
   CheckCircle2,
   FileText,
@@ -17,6 +19,7 @@ import { ROUTE_PATHS } from '@/app/router/route-paths';
 import { toast } from 'sonner';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { applicationsApi } from '../api/applications.api';
+import { allotmentApi } from '@/features/allotment/api/allotment.api';
 import { admissionConfirmationApi } from '@/features/admission-confirmation/api/admission-confirmation.api';
 import { formatDateTimeIST } from '@/lib/formatters';
 import { extractErrorMessage } from '@/lib/utils';
@@ -51,6 +54,12 @@ export function StudentDashboardPage() {
     queryFn: applicationsApi.listNotifications,
   });
 
+  const allotmentsQuery = useQuery({
+    queryKey: ['student', 'my-allotments'],
+    queryFn: allotmentApi.getStudentMyAllotments,
+    retry: false,
+  });
+
   const confirmationQuery = useQuery({
     queryKey: ['student', 'my-allotment-confirmation'],
     queryFn: admissionConfirmationApi.getStudentConfirmation,
@@ -73,10 +82,44 @@ export function StudentDashboardPage() {
   const apps = appsQuery.data || [];
   const openWindows = windowsQuery.data || [];
   const primaryApp = apps[0] || null;
+  const allotments = allotmentsQuery.data || [];
+  const currentAllotment =
+    allotments.find((a) => a.isCurrent) || allotments[0] || null;
+  const isTrialAllotment = Boolean(
+    currentAllotment &&
+      (currentAllotment.isTrial ||
+        currentAllotment.roundType === 'TRIAL' ||
+        (currentAllotment.roundName || '').toLowerCase().includes('trial') ||
+        (currentAllotment.roundCode || '').toLowerCase().includes('trial')),
+  );
+  const isCancelledForNonJoining = Boolean(
+    currentAllotment &&
+      !isTrialAllotment &&
+      (currentAllotment.isCancelledForNonJoining ||
+        currentAllotment.status === 'CANCELLED'),
+  );
+  const currentAllotmentName =
+    currentAllotment?.roundName || currentAllotment?.roundCode || null;
   const confirmation = confirmationQuery.data;
 
   const joiningStatusBadge = (() => {
-    if (!confirmation) return null;
+    if (isCancelledForNonJoining) {
+      return {
+        label: 'Cancelled · Apply Reconsider',
+        variant: 'danger' as const,
+      };
+    }
+    if (isTrialAllotment) {
+      return {
+        label: `${currentAllotmentName || 'Trial Allotment'} (Preview)`,
+        variant: 'warning' as const,
+      };
+    }
+    if (!confirmation) {
+      return currentAllotmentName
+        ? { label: currentAllotmentName, variant: 'accent' as const }
+        : null;
+    }
     if (confirmation.joiningStatus === 'PERMANENTLY_JOINED') {
       return { label: 'Permanently Joined', variant: 'success' as const };
     }
@@ -240,6 +283,132 @@ export function StudentDashboardPage() {
         </div>
       </section>
 
+      {/* Live Allotment Status Card (Click anywhere to open Allotment section) */}
+      <Link
+        to={ROUTE_PATHS.STUDENT_ALLOTMENT}
+        className={`group block overflow-hidden rounded-2xl border p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${
+          isCancelledForNonJoining
+            ? 'border-red-300 bg-gradient-to-r from-red-50 via-rose-50/60 to-white hover:border-red-400'
+            : isTrialAllotment
+              ? 'border-amber-300 bg-gradient-to-r from-amber-50 via-orange-50/60 to-white hover:border-amber-400'
+              : currentAllotment
+                ? 'border-emerald-200 bg-gradient-to-r from-emerald-50/80 via-teal-50/50 to-white hover:border-emerald-400'
+                : 'border-slate-200/80 bg-white hover:border-primary/40'
+        }`}
+      >
+        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3.5">
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-xs ${
+                isCancelledForNonJoining
+                  ? 'bg-gradient-to-br from-red-600 to-rose-600'
+                  : isTrialAllotment
+                    ? 'bg-gradient-to-br from-amber-500 to-orange-600'
+                    : currentAllotment
+                      ? 'bg-gradient-to-br from-emerald-600 to-teal-600'
+                      : 'bg-gradient-to-br from-slate-500 to-slate-600'
+              }`}
+            >
+              {isTrialAllotment || isCancelledForNonJoining ? (
+                <AlertTriangle className="h-5 w-5" />
+              ) : (
+                <Award className="h-5 w-5" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Allotment Status
+                </p>
+                {allotmentsQuery.isLoading ? (
+                  <Badge variant="muted">Checking...</Badge>
+                ) : isCancelledForNonJoining ? (
+                  <Badge variant="danger">
+                    {currentAllotmentName} · Cancelled (Not Joined)
+                  </Badge>
+                ) : isTrialAllotment ? (
+                  <Badge variant="warning">
+                    {currentAllotmentName || 'Trial Allotment'} · Preview Only
+                  </Badge>
+                ) : currentAllotment ? (
+                  <>
+                    <Badge variant="success">{currentAllotmentName}</Badge>
+                    {joiningStatusBadge && (
+                      <Badge variant={joiningStatusBadge.variant}>
+                        {joiningStatusBadge.label}
+                      </Badge>
+                    )}
+                  </>
+                ) : (
+                  <Badge variant="muted">Not Published Yet</Badge>
+                )}
+              </div>
+
+              {currentAllotment ? (
+                <>
+                  <p className="text-sm font-bold text-foreground sm:text-base">
+                    {currentAllotment.courseName || 'Allotted Programme'}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1">
+                      <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                      {currentAllotment.collegeName || 'Allotted College'}
+                    </span>
+                    {currentAllotment.allottedPriority && (
+                      <span>· Option #{currentAllotment.allottedPriority}</span>
+                    )}
+                    {currentAllotment.rankUsed && (
+                      <span>· Rank #{currentAllotment.rankUsed}</span>
+                    )}
+                  </p>
+                  {isTrialAllotment && (
+                    <p className="text-[11px] font-medium text-amber-800">
+                      Indicative Trial Allotment only — not a final seat. Click
+                      to view full details.
+                    </p>
+                  )}
+                  {isCancelledForNonJoining && (
+                    <p className="text-[11px] font-semibold text-red-700">
+                      Allotment validity is completed (not joined before next
+                      allotment). You can apply for Reconsider Request after
+                      Correction Fee.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-foreground-muted sm:text-sm">
+                  No seat allotment has been published for your application yet.
+                  Click here to open the Allotment section.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-end">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                isCancelledForNonJoining
+                  ? 'bg-red-600 text-white group-hover:bg-red-700'
+                  : isTrialAllotment
+                    ? 'bg-amber-600 text-white group-hover:bg-amber-700'
+                    : currentAllotment
+                      ? 'bg-emerald-600 text-white group-hover:bg-emerald-700'
+                      : 'bg-slate-100 text-primary group-hover:bg-primary group-hover:text-white'
+              }`}
+            >
+              {isCancelledForNonJoining
+                ? 'View Cancelled & Reconsider'
+                : isTrialAllotment
+                  ? 'View Trial Allotment'
+                  : currentAllotment
+                    ? 'View Allotment & Fee'
+                    : 'Open Allotment Section'}
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </span>
+          </div>
+        </div>
+      </Link>
+
       {/* Quick Access Action Grid (2x2 on mobile, 4-col on desktop) */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Link
@@ -298,10 +467,12 @@ export function StudentDashboardPage() {
           </div>
           <div className="mt-3.5">
             <p className="text-sm font-bold text-foreground">
-              Allotment &amp; Joining
+              {currentAllotmentName || 'Allotment & Joining'}
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-foreground-muted sm:text-xs">
-              Allotted seat, fee &amp; college status
+              {isTrialAllotment
+                ? 'Trial preview only — not a final seat'
+                : 'Allotted seat, fee & college status'}
             </p>
           </div>
         </Link>

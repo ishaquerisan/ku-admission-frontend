@@ -56,6 +56,7 @@ export function AdmissionConfirmationWorkspacePage() {
       ['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'SECTION_STAFF'].includes(r.code),
     ),
   );
+  const isUniversitySide = canResolveDefects;
 
   const initialTab = (searchParams.get('tab') as WorkspaceTab) || 'students';
   const [tab, setTab] = React.useState<WorkspaceTab>(initialTab);
@@ -693,7 +694,11 @@ export function AdmissionConfirmationWorkspacePage() {
                   type="search"
                   value={studentSearch}
                   onChange={(e) => setStudentSearch(e.target.value)}
-                  placeholder="Quick search by Application #, Student Name, College, Course, Quota, or Status..."
+                  placeholder={
+                    isUniversitySide
+                      ? 'Quick search by Application #, Student Name, College, Course, Quota, or Status...'
+                      : 'Quick search by Application #, Student Name, Course, Quota, or Status...'
+                  }
                   className="h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-all focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/15"
                 />
                 {studentSearch && (
@@ -708,8 +713,14 @@ export function AdmissionConfirmationWorkspacePage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-                {studentColleges.length > 0 && (
+              <div
+                className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
+                  isUniversitySide && studentColleges.length > 0
+                    ? 'lg:grid-cols-5'
+                    : 'lg:grid-cols-4'
+                }`}
+              >
+                {isUniversitySide && studentColleges.length > 0 && (
                   <select
                     aria-label="Filter by College"
                     value={studentCollegeFilter}
@@ -840,7 +851,7 @@ export function AdmissionConfirmationWorkspacePage() {
                     <thead className="border-b border-border bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       <tr>
                         <th className="px-4 py-3">Student &amp; Application</th>
-                        <th className="px-4 py-3">College</th>
+                        {isUniversitySide && <th className="px-4 py-3">College</th>}
                         <th className="px-4 py-3">Programme &amp; Quota</th>
                         <th className="px-4 py-3">Response / Payment</th>
                         <th className="px-4 py-3">Reporting &amp; Verification</th>
@@ -865,14 +876,19 @@ export function AdmissionConfirmationWorkspacePage() {
                               </Badge>
                             )}
                           </td>
-                          <td className="px-4 py-3">
-                            <p className="font-semibold text-slate-800">
-                              {s.college?.collegeCode ?? '—'}
-                            </p>
-                            <p className="max-w-[200px] truncate text-[11px] text-slate-500" title={s.college?.name}>
-                              {s.college?.name ?? '—'}
-                            </p>
-                          </td>
+                          {isUniversitySide && (
+                            <td className="px-4 py-3">
+                              <p className="font-semibold text-slate-800">
+                                {s.college?.collegeCode ?? '—'}
+                              </p>
+                              <p
+                                className="max-w-[200px] truncate text-[11px] text-slate-500"
+                                title={s.college?.name}
+                              >
+                                {s.college?.name ?? '—'}
+                              </p>
+                            </td>
+                          )}
                           <td className="px-4 py-3">
                             <p className="font-medium text-slate-800">
                               {s.studentAllotment?.offering?.collegeCourse?.course?.programmeName ??
@@ -1063,15 +1079,19 @@ export function AdmissionConfirmationWorkspacePage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-3 p-4">
-              {/* College & Search Filters for Defect Memos */}
+              {/* Search (and College filter for University Side only) for Defect Memos */}
               <div className="flex flex-wrap items-center gap-2.5">
                 <Input
-                  placeholder="Search by Memo #, Application #, Student, College, or Reason..."
+                  placeholder={
+                    isUniversitySide
+                      ? 'Search by Memo #, Application #, Student, College, or Reason...'
+                      : 'Search by Memo #, Application #, Student, or Reason...'
+                  }
                   value={defectSearch}
                   onChange={(e) => setDefectSearch(e.target.value)}
                   className="max-w-md text-xs"
                 />
-                {studentColleges.length > 0 && (
+                {isUniversitySide && studentColleges.length > 0 && (
                   <select
                     aria-label="Filter Defect Memos by College"
                     value={defectCollegeFilter}
@@ -1134,7 +1154,7 @@ export function AdmissionConfirmationWorkspacePage() {
                               <span className="font-mono text-slate-500">
                                 ({student.application?.applicationNumber ?? '—'})
                               </span>
-                              {student.college?.name && (
+                              {isUniversitySide && student.college?.name && (
                                 <Badge variant="accent">
                                   {student.college.collegeCode
                                     ? `${student.college.collegeCode} — ${student.college.name}`

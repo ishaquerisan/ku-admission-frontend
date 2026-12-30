@@ -130,8 +130,13 @@ export interface ExecuteAllotmentRunPayload {
 
 export interface StudentMyAllotmentItem {
   publicId: string;
+  roundNumber?: number | null;
   roundCode: string | null;
   roundName: string | null;
+  roundType?: string | null;
+  isTrial?: boolean;
+  isCancelledForNonJoining?: boolean;
+  canApplyReconsider?: boolean;
   applicationNumber: string | null;
   collegeName: string | null;
   courseName: string | null;

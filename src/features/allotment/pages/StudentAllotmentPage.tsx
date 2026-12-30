@@ -156,10 +156,30 @@ export function StudentAllotmentPage() {
   const currentAllotment =
     allotments.find((a) => a.isCurrent) || allotments[0] || null;
 
+  const isTrialAllotment = Boolean(
+    currentAllotment &&
+      (currentAllotment.isTrial ||
+        currentAllotment.roundType === 'TRIAL' ||
+        (currentAllotment.roundName || '').toLowerCase().includes('trial') ||
+        (currentAllotment.roundCode || '').toLowerCase().includes('trial')),
+  );
+  const isCancelledForNonJoining = Boolean(
+    currentAllotment &&
+      !isTrialAllotment &&
+      (currentAllotment.isCancelledForNonJoining ||
+        currentAllotment.status === 'CANCELLED'),
+  );
+  const currentAllotmentName =
+    currentAllotment?.roundName ||
+    currentAllotment?.roundCode ||
+    (isTrialAllotment ? 'Trial Allotment' : 'Official Allotment');
+
   const confirmationQuery = useQuery({
     queryKey: ['student', 'my-allotment-confirmation'],
     queryFn: admissionConfirmationApi.getStudentConfirmation,
-    enabled: Boolean(currentAllotment),
+    enabled: Boolean(
+      currentAllotment && !isTrialAllotment && !isCancelledForNonJoining,
+    ),
     retry: false,
   });
 
@@ -268,18 +288,29 @@ export function StudentAllotmentPage() {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-teal-200 ring-1 ring-white/15">
               <Award className="h-3.5 w-3.5" />
-              Seat Allotment &amp; Fee Confirmation
+              {currentAllotment
+                ? `${currentAllotmentName}${
+                    isTrialAllotment
+                      ? ' (Indicative Preview Only)'
+                      : isCancelledForNonJoining
+                        ? ' (Cancelled — Not Joined)'
+                        : ''
+                  }`
+                : 'Seat Allotment & Fee Confirmation'}
             </div>
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
               My Allotment Details
             </h1>
             <p className="max-w-xl text-xs text-slate-200/85 sm:text-sm">
-              View your official published seat allotment, confirm willingness to
-              join, and complete university admission fee payment.
+              {isTrialAllotment
+                ? 'You are viewing a Trial Allotment preview. This is indicative only and does not guarantee a confirmed seat.'
+                : isCancelledForNonJoining
+                  ? 'Your previous allotment chance was cancelled because you did not join in time. Apply for Reconsider Request to be considered in upcoming rounds.'
+                  : 'View your published seat allotment, confirm willingness to join, and complete university admission fee payment.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            {currentAllotment && (
+            {currentAllotment && !isTrialAllotment && !isCancelledForNonJoining && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -321,32 +352,163 @@ export function StudentAllotmentPage() {
         </Card>
       ) : (
         <>
+          {/* Special Unmistakable Trial Allotment Notice */}
+          {isTrialAllotment && (
+            <div className="flex items-start gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 shadow-sm sm:p-5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold uppercase tracking-wide text-amber-950 sm:text-base">
+                    {currentAllotmentName} — Indicative Preview Only (Not a Final Seat)
+                  </h2>
+                  <Badge variant="warning">TRIAL ALLOTMENT</Badge>
+                </div>
+                <p className="text-xs leading-relaxed text-amber-900 sm:text-sm">
+                  This is <strong>ONLY a Trial Allotment</strong> published to
+                  help you understand your possible college &amp; course based on
+                  current ranks and options.{' '}
+                  <strong>
+                    It is NOT a confirmed admission. Do NOT pay admission fees or
+                    report to the college based on this Trial Allotment.
+                  </strong>{' '}
+                  Your official seat will be published in the First / Official
+                  Allotment round.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Cancelled Allotment Due to Non-Joining Banner */}
+          {isCancelledForNonJoining && (
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-950 shadow-sm sm:flex-row sm:items-center sm:p-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-xs">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-bold uppercase tracking-wide text-red-950 sm:text-base">
+                      Allotment Validity Completed — You Can Apply for Reconsider
+                    </h2>
+                    <Badge variant="danger">VALIDITY COMPLETED · CANCELLED</Badge>
+                  </div>
+                  <p className="text-xs leading-relaxed text-red-900 sm:text-sm">
+                    Your <strong>{currentAllotmentName}</strong> seat (
+                    <strong>{currentAllotment.collegeName || 'College'}</strong> —{' '}
+                    <strong>{currentAllotment.courseName || 'Course'}</strong>)
+                    was valid only until the next allotment was published.
+                    Because you did not join in time, its{' '}
+                    <strong>validity is completed and cancelled</strong>, and
+                    you were skipped in the next allotment round.{' '}
+                    <strong>
+                      Your only option now is to pay the Correction Fee and
+                      apply for a Reconsider Request.
+                    </strong>
+                  </p>
+                </div>
+              </div>
+              <Link to={ROUTE_PATHS.STUDENT_CORRECTIONS} className="shrink-0">
+                <Button
+                  size="sm"
+                  className="w-full rounded-xl bg-red-600 text-white hover:bg-red-700 sm:w-auto"
+                >
+                  Apply Reconsider Request
+                </Button>
+              </Link>
+            </div>
+          )}
+
           {/* Highlighted Current Allotment */}
-          <Card className="overflow-hidden rounded-2xl border-emerald-200/80 shadow-md shadow-emerald-950/5">
-            <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-[#0F8B8D] px-5 py-4 text-white sm:px-6">
+          <Card
+            className={`overflow-hidden rounded-2xl shadow-md ${
+              isTrialAllotment
+                ? 'border-amber-300/90 shadow-amber-950/5'
+                : isCancelledForNonJoining
+                  ? 'border-red-300/90 shadow-red-950/5'
+                  : 'border-emerald-200/80 shadow-emerald-950/5'
+            }`}
+          >
+            <div
+              className={`px-5 py-4 text-white sm:px-6 ${
+                isTrialAllotment
+                  ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700'
+                  : isCancelledForNonJoining
+                    ? 'bg-gradient-to-r from-red-600 via-rose-600 to-red-700'
+                    : 'bg-gradient-to-r from-emerald-600 via-teal-600 to-[#0F8B8D]'
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
-                    <CheckCircle2 className="h-6 w-6 text-white" />
+                    {isTrialAllotment || isCancelledForNonJoining ? (
+                      <AlertTriangle className="h-6 w-6 text-white" />
+                    ) : (
+                      <CheckCircle2 className="h-6 w-6 text-white" />
+                    )}
                   </div>
                   <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/85">
+                      {isTrialAllotment
+                        ? 'Trial Allotment (Indicative Preview — Not Final)'
+                        : isCancelledForNonJoining
+                          ? 'Previous Allotment Cancelled (Not Joined)'
+                          : 'Official Published Allotment'}
+                    </p>
                     <h2 className="text-base font-bold tracking-tight sm:text-lg">
-                      Current Official Allotment
+                      {currentAllotmentName}
                     </h2>
-                    <p className="text-xs text-emerald-50/90">
-                      {currentAllotment.roundName || currentAllotment.roundCode} ·
+                    <p className="text-xs text-white/90">
                       Application {currentAllotment.applicationNumber}
+                      {currentAllotment.roundCode
+                        ? ` · Round Code: ${currentAllotment.roundCode}`
+                        : ''}
                     </p>
                   </div>
                 </div>
-                <span className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white ring-1 ring-white/30">
-                  {currentAllotment.status}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {isTrialAllotment && (
+                    <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-800 shadow-xs">
+                      TRIAL ONLY
+                    </span>
+                  )}
+                  {isCancelledForNonJoining && (
+                    <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-bold uppercase tracking-wide text-red-700 shadow-xs">
+                      CHANCE CANCELLED
+                    </span>
+                  )}
+                  <span className="inline-flex items-center rounded-full bg-white/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white ring-1 ring-white/30">
+                    {currentAllotment.status}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <CardContent className="space-y-4 bg-emerald-50/30 p-4 sm:p-6">
+            <CardContent
+              className={`space-y-4 p-4 sm:p-6 ${
+                isTrialAllotment
+                  ? 'bg-amber-50/30'
+                  : isCancelledForNonJoining
+                    ? 'bg-red-50/30'
+                    : 'bg-emerald-50/30'
+              }`}
+            >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                    <Award className="h-3.5 w-3.5 text-amber-600" />
+                    Allotment Name
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <p className="text-sm font-bold text-foreground">
+                      {currentAllotmentName}
+                    </p>
+                    {isTrialAllotment && (
+                      <Badge variant="warning">Trial Preview</Badge>
+                    )}
+                  </div>
+                </div>
                 <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
                   <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">
                     <Building2 className="h-3.5 w-3.5 text-teal-600" />
@@ -415,7 +577,8 @@ export function StudentAllotmentPage() {
                 </div>
               </div>
 
-              {/* Willingness Strip */}
+              {/* Willingness Strip (Official Active Allotment Only) */}
+              {!isTrialAllotment && !isCancelledForNonJoining && (
               <div className="flex flex-col gap-3 rounded-xl border border-emerald-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -448,11 +611,12 @@ export function StudentAllotmentPage() {
                   </Button>
                 )}
               </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Admission & College Joining Status (Marked by Allotted College) */}
-          {confirmation && (() => {
+          {/* Admission & College Joining Status (Official Active Allotment Only) */}
+          {!isTrialAllotment && !isCancelledForNonJoining && confirmation && (() => {
             const overallMeta = OVERALL_STATUS_META[confirmation.overallStatus] || {
               title: formatStatusLabel(confirmation.overallStatus),
               description:
@@ -819,7 +983,8 @@ export function StudentAllotmentPage() {
             );
           })()}
 
-          {/* University Admission Fee Assessment & SBI e-Pay (Temporary Dummy Mode) */}
+          {/* University Admission Fee Assessment & SBI e-Pay (Official Active Allotment Only) */}
+          {!isTrialAllotment && !isCancelledForNonJoining && (
           <Card className="overflow-hidden rounded-2xl border-slate-200/80 shadow-sm">
             <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-slate-50/90 to-white px-5 py-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -1157,6 +1322,7 @@ export function StudentAllotmentPage() {
               )}
             </CardContent>
           </Card>
+          )}
 
           {/* All Rounds History */}
           {allotments.length > 1 && (
@@ -1176,9 +1342,18 @@ export function StudentAllotmentPage() {
                       className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-primary">
-                          {item.roundName || item.roundCode}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-semibold text-primary">
+                            {item.roundName || item.roundCode}
+                          </span>
+                          {(item.isTrial ||
+                            item.roundType === 'TRIAL' ||
+                            (item.roundName || '')
+                              .toLowerCase()
+                              .includes('trial')) && (
+                            <Badge variant="warning">TRIAL</Badge>
+                          )}
+                        </div>
                         <Badge variant={item.isCurrent ? 'success' : 'muted'}>
                           {item.status}
                         </Badge>
@@ -1232,7 +1407,16 @@ export function StudentAllotmentPage() {
                           className="transition-colors hover:bg-slate-50/80"
                         >
                           <td className="px-4 py-3.5 font-medium text-foreground">
-                            {item.roundName || item.roundCode}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>{item.roundName || item.roundCode}</span>
+                              {(item.isTrial ||
+                                item.roundType === 'TRIAL' ||
+                                (item.roundName || '')
+                                  .toLowerCase()
+                                  .includes('trial')) && (
+                                <Badge variant="warning">TRIAL</Badge>
+                              )}
+                            </div>
                           </td>
                           <td className="px-4 py-3.5">
                             <p className="font-semibold text-foreground">

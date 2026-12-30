@@ -38,6 +38,7 @@ export function CourseEvaluationsPage() {
   const [filterCourseId, setFilterCourseId] = React.useState<string>('');
   const [searchText, setSearchText] = React.useState<string>('');
   const [evalPage, setEvalPage] = React.useState<number>(1);
+  const [showAllBatches, setShowAllBatches] = React.useState<boolean>(false);
 
   // Global 3-Step Index Calculation Parameters
   const [normalizeOtherBoardsTo1200, setNormalizeOtherBoardsTo1200] = React.useState(true);
@@ -62,6 +63,14 @@ export function CourseEvaluationsPage() {
     queryKey: ['colleges', 'all'],
     queryFn: () => collegesApi.list({ page: 1, limit: 100 }),
   });
+
+  React.useEffect(() => {
+    if (!academicYearId && yearsData?.items?.length) {
+      const activeYear =
+        yearsData.items.find((y) => y.status === 'ACTIVE') ?? yearsData.items[0];
+      if (activeYear) setAcademicYearId(activeYear.publicId);
+    }
+  }, [academicYearId, yearsData]);
 
   const { data: evalsPage, isLoading } = useQuery({
     queryKey: [
@@ -144,8 +153,11 @@ export function CourseEvaluationsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Calculator className="h-4 w-4 text-primary" />
-            Generate 3-Step Final Index Marks
+            Convert Provisional Index Marks to Official (Applied Options Only)
           </CardTitle>
+          <p className="text-xs text-foreground-muted">
+            Calculates and converts only each student&apos;s applied options (1–20 selected college-courses) from Provisional to Official index marks. Unapplied courses are never calculated.
+          </p>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid gap-4 md:grid-cols-3">
@@ -277,7 +289,7 @@ export function CourseEvaluationsPage() {
                 onClick={() => generateThreeStepMutation.mutate(true)}
               >
                 <Play className="mr-2 h-4 w-4" />
-                Generate All Courses (One Click)
+                Convert All Applied Options to Official
               </Button>
             )}
             <Button
@@ -287,8 +299,8 @@ export function CourseEvaluationsPage() {
             >
               <Play className="mr-2 h-4 w-4" />
               {courseId
-                ? 'Generate Final Index Marks'
-                : 'Generate All Courses Index Marks (One Click)'}
+                ? 'Convert Selected Course (Applied Only)'
+                : 'Convert Provisional to Official (Applied Options Only)'}
             </Button>
           </div>
         </CardContent>
@@ -556,11 +568,26 @@ export function CourseEvaluationsPage() {
       {/* Recent Batches */}
       {batches.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Recent Index Generation Runs</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle className="text-base">
+              Recent Index Generation Runs ({batches.length})
+            </CardTitle>
+            {batches.length > 5 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowAllBatches((prev) => !prev)}
+              >
+                {showAllBatches
+                  ? 'Show Less (Top 5)'
+                  : `View All Batches (${batches.length})`}
+              </Button>
+            )}
           </CardHeader>
-          <CardContent className="space-y-2 text-xs">
-            {batches.slice(0, 5).map((b) => (
+          <CardContent
+            className={`space-y-2 text-xs ${showAllBatches ? 'max-h-[480px] overflow-y-auto' : ''}`}
+          >
+            {(showAllBatches ? batches : batches.slice(0, 5)).map((b) => (
               <div
                 key={b.publicId}
                 className="space-y-1.5 rounded border border-border p-2.5"

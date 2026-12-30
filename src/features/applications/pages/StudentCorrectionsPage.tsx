@@ -103,6 +103,10 @@ export function StudentCorrectionsPage() {
   const hub = hubQuery.data;
   const app = hub?.application || null;
   const isPaid = Boolean(hub?.correctionFee?.isPaid);
+  const reconsiderEligible = Boolean(hub?.reconsiderEligibility?.eligible);
+  const reconsiderIneligibleReason =
+    hub?.reconsiderEligibility?.reason ||
+    'Only available to students whose previous official allotment was cancelled due to non-joining.';
   const eligiblePayments = React.useMemo(
     () => refundsQuery.data?.eligiblePayments || [],
     [refundsQuery.data?.eligiblePayments],
@@ -290,6 +294,10 @@ export function StudentCorrectionsPage() {
   });
 
   const handleSelectService = (tab: ActiveServiceTab) => {
+    if (tab === 'reconsider' && !reconsiderEligible) {
+      toast.info(reconsiderIneligibleReason);
+      return;
+    }
     if (!isPaid) {
       toast.info(
         `Please pay the ₹${hub?.correctionFee.amountInr || '250.00'} Correction Fee first to unlock this service.`,
@@ -861,25 +869,30 @@ export function StudentCorrectionsPage() {
                       !portalControls.studentCorrectionRequestAllowed)) ||
                   (card.id === 'reconsider' &&
                     !portalControls.studentCorrectionRequestAllowed);
-                const isClickable = isPaid && !isClosedByAdmin;
+                const isReconsiderBlocked =
+                  card.id === 'reconsider' && !reconsiderEligible;
+                const isDisabled = isClosedByAdmin || isReconsiderBlocked;
+                const isClickable = isPaid && !isDisabled;
                 const isSelected = isClickable && activeTab === card.id;
                 return (
                   <button
                     key={card.id}
                     type="button"
-                    disabled={isClosedByAdmin}
+                    disabled={isDisabled}
                     onClick={() => {
-                      if (isClosedByAdmin) return;
+                      if (isDisabled) return;
                       handleSelectService(card.id);
                     }}
                     className={`group relative flex flex-col justify-between rounded-2xl border p-5 text-left transition-all ${
                       isClosedByAdmin
                         ? 'cursor-not-allowed border-red-200/80 bg-red-50/40 opacity-80'
-                        : !isPaid
-                          ? 'cursor-not-allowed border-slate-200/80 bg-slate-50/70 opacity-85 hover:border-amber-300'
-                          : isSelected
-                            ? 'border-primary bg-primary/[0.03] shadow-md ring-2 ring-primary/25'
-                            : 'border-slate-200/80 bg-white shadow-xs hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'
+                        : isReconsiderBlocked
+                          ? 'cursor-not-allowed border-slate-200/70 bg-slate-100/80 opacity-60'
+                          : !isPaid
+                            ? 'cursor-not-allowed border-slate-200/80 bg-slate-50/70 opacity-85 hover:border-amber-300'
+                            : isSelected
+                              ? 'border-primary bg-primary/[0.03] shadow-md ring-2 ring-primary/25'
+                              : 'border-slate-200/80 bg-white shadow-xs hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'
                     }`}
                   >
                     <div>
@@ -895,6 +908,11 @@ export function StudentCorrectionsPage() {
                           <Badge variant="danger">
                             <Lock className="mr-1 h-3 w-3" />
                             Closed by Admin
+                          </Badge>
+                        ) : isReconsiderBlocked ? (
+                          <Badge variant="muted">
+                            <Lock className="mr-1 h-3 w-3" />
+                            Not Eligible
                           </Badge>
                         ) : isPaid ? (
                           <Badge variant={isSelected ? 'accent' : 'success'}>
@@ -913,21 +931,31 @@ export function StudentCorrectionsPage() {
                         {card.title}
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
-                        {card.subtitle}
+                        {isReconsiderBlocked
+                          ? 'Only for students who got a previous allotment, did not join, and were skipped in the next allotment.'
+                          : card.subtitle}
                       </p>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-semibold">
                       <span
                         className={
-                          isPaid ? 'text-primary' : 'text-amber-700'
+                          isDisabled
+                            ? 'text-slate-400'
+                            : isPaid
+                              ? 'text-primary'
+                              : 'text-amber-700'
                         }
                       >
-                        {isPaid
-                          ? isSelected
-                            ? 'Currently Selected'
-                            : 'Click to Open →'
-                          : 'Locked Until Paid'}
+                        {isClosedByAdmin
+                          ? 'Closed by Admin'
+                          : isReconsiderBlocked
+                            ? 'Not Applicable'
+                            : isPaid
+                              ? isSelected
+                                ? 'Currently Selected'
+                                : 'Click to Open →'
+                              : 'Locked Until Paid'}
                       </span>
                       {card.countBadge && (
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">

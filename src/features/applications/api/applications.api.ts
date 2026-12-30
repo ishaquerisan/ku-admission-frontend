@@ -842,6 +842,10 @@ export interface StudentCorrectionHubResponse {
       gatewayMode: string;
     } | null;
   };
+  reconsiderEligibility?: {
+    eligible: boolean;
+    reason: string;
+  };
   reconsiderRequests: Array<{
     publicId: string;
     memoNumber: string;
