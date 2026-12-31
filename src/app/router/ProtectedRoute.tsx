@@ -12,12 +12,14 @@ import {
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requiredPermission?: string;
+  requiredAnyPermissions?: string[];
   allowedPortals?: Array<'admin' | 'college' | 'student'>;
 }
 
 export function ProtectedRoute({
   children,
   requiredPermission,
+  requiredAnyPermissions,
   allowedPortals,
 }: ProtectedRouteProps) {
   const { user, isAuthenticated, isInitializing } = useAuth();
@@ -53,7 +55,14 @@ export function ProtectedRoute({
     }
   }
 
-  if (requiredPermission && !hasPermission(user, requiredPermission)) {
+  const missingSingle =
+    requiredPermission && !hasPermission(user, requiredPermission);
+  const missingAny =
+    requiredAnyPermissions &&
+    requiredAnyPermissions.length > 0 &&
+    !requiredAnyPermissions.some((p) => hasPermission(user, p));
+
+  if (missingSingle || missingAny) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
         <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-status-warning">

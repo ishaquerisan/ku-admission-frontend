@@ -499,7 +499,12 @@ export const router = createBrowserRouter([
       {
         path: 'admission-confirmation',
         element: (
-          <ProtectedRoute requiredPermission={PERMISSIONS.ADMISSION_CONFIRMATION_VIEW}>
+          <ProtectedRoute
+            requiredAnyPermissions={[
+              PERMISSIONS.ADMISSION_CONFIRMATION_VIEW,
+              PERMISSIONS.DEFECT_MEMO_VIEW,
+            ]}
+          >
             <AdmissionConfirmationWorkspacePage />
           </ProtectedRoute>
         ),

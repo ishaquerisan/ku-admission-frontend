@@ -2,10 +2,11 @@ import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   KeyRound,
   Pencil,
   Plus,
-  RotateCcw,
   Search,
   Shield,
   ShieldCheck,
@@ -36,7 +37,9 @@ import { UserStatusBadge } from '../components/UserStatusBadge';
 
 /**
  * 3.4 Section Module Functional Capabilities mapped to exact backend permission codes.
- * Admin can toggle any combination of these 9 capabilities per individual Section Staff officer.
+ * Only these 9 Section Module capabilities are exposed for Section Staff —
+ * Super Admin-only modules (academic_streams, academic_subjects, users, roles, settings, etc.)
+ * are excluded.
  */
 const SECTION_MODULE_CAPABILITIES: Array<{
   id: string;
@@ -167,6 +170,34 @@ const SECTION_MODULE_CAPABILITIES: Array<{
   },
 ];
 
+const SECTION_ALLOWED_PERMISSION_CODES: string[] = Array.from(
+  new Set(SECTION_MODULE_CAPABILITIES.flatMap((cap) => cap.permissions)),
+);
+
+const SECTION_ALLOWED_PERMISSION_SET = new Set<string>(SECTION_ALLOWED_PERMISSION_CODES);
+
+const SECTION_DASHBOARD_DEPENDENT_PERMS = new Set<string>(
+  SECTION_MODULE_CAPABILITIES.filter((cap) =>
+    cap.permissions.includes('section.dashboard.view'),
+  ).flatMap((cap) => cap.permissions.filter((p) => p !== 'section.dashboard.view')),
+);
+
+function normalizeSectionPermissions(perms: Iterable<string>): string[] {
+  const filtered = new Set<string>();
+  for (const code of perms) {
+    if (SECTION_ALLOWED_PERMISSION_SET.has(code) && code !== 'section.dashboard.view') {
+      filtered.add(code);
+    }
+  }
+  const needsSectionDashboard = Array.from(filtered).some((code) =>
+    SECTION_DASHBOARD_DEPENDENT_PERMS.has(code),
+  );
+  if (needsSectionDashboard) {
+    filtered.add('section.dashboard.view');
+  }
+  return Array.from(filtered);
+}
+
 export function SectionStaffPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -184,10 +215,10 @@ export function SectionStaffPage() {
     email: '',
     mobile: '',
     password: '',
-    useCustomPermissions: false,
   });
-  const [createSelectedPerms, setCreateSelectedPerms] = React.useState<string[]>([]);
-  const [createPermSearch, setCreatePermSearch] = React.useState('');
+  const [createSelectedPerms, setCreateSelectedPerms] = React.useState<Set<string>>(
+    () => new Set(SECTION_ALLOWED_PERMISSION_CODES),
+  );
 
   // Edit Staff Details Modal
   const [editingStaff, setEditingStaff] = React.useState<UserListItem | null>(null);
@@ -200,9 +231,7 @@ export function SectionStaffPage() {
   // Manage Individual Permissions Modal
   const [permStaff, setPermStaff] = React.useState<UserListItem | null>(null);
   const [selectedPerms, setSelectedPerms] = React.useState<Set<string>>(new Set());
-  const [permSearch, setPermSearch] = React.useState('');
-  const [permModuleFilter, setPermModuleFilter] = React.useState('ALL');
-  const [showAssignedOnly, setShowAssignedOnly] = React.useState(false);
+  const [expandedCapId, setExpandedCapId] = React.useState<string | null>(null);
 
   const staffQuery = useQuery({
     queryKey: ['section-staff', { search, statusFilter }],
@@ -222,52 +251,13 @@ export function SectionStaffPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  const rolesQuery = useQuery({
-    queryKey: ['roles', 'all'],
-    queryFn: rolesPermissionsApi.listRoles,
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const sectionStaffRole = React.useMemo(
-    () => (rolesQuery.data ?? []).find((r) => r.code === 'SECTION_STAFF'),
-    [rolesQuery.data],
-  );
-
-  const sectionStaffRoleDetailQuery = useQuery({
-    queryKey: ['roles', sectionStaffRole?.publicId],
-    queryFn: () => rolesPermissionsApi.getRole(sectionStaffRole!.publicId),
-    enabled: Boolean(sectionStaffRole?.publicId),
-    staleTime: 5 * 60 * 1000,
-  });
-
-  const defaultSectionRolePerms = React.useMemo(
-    () => (sectionStaffRoleDetailQuery.data?.permissions ?? []).map((p) => p.code),
-    [sectionStaffRoleDetailQuery.data],
-  );
-
-  // Only show Section Staff scoped permissions (not system-wide Super Admin permissions)
-  const sectionStaffPermissions = React.useMemo(() => {
-    const rolePerms = sectionStaffRoleDetailQuery.data?.permissions ?? [];
-    if (rolePerms.length > 0) return rolePerms;
-    return allPermissionsQuery.data ?? [];
-  }, [sectionStaffRoleDetailQuery.data, allPermissionsQuery.data]);
-
-  const groupedPermissions = React.useMemo(() => {
-    const perms = sectionStaffPermissions;
-    const groups = new Map<string, PermissionItem[]>();
-    for (const p of perms) {
-      const mod = p.module || 'general';
-      const arr = groups.get(mod) ?? [];
-      arr.push(p);
-      groups.set(mod, arr);
+  const permissionMetaByCode = React.useMemo(() => {
+    const map = new Map<string, PermissionItem>();
+    for (const p of allPermissionsQuery.data ?? []) {
+      map.set(p.code, p);
     }
-    return Array.from(groups.entries())
-      .map(([module, items]) => ({
-        module,
-        items: items.sort((a, b) => a.name.localeCompare(b.name)),
-      }))
-      .sort((a, b) => a.module.localeCompare(b.module));
-  }, [sectionStaffPermissions]);
+    return map;
+  }, [allPermissionsQuery.data]);
 
   const staffList = staffQuery.data?.items ?? [];
   const activeCount = staffList.filter((s) => s.status === 'ACTIVE').length;
@@ -282,9 +272,7 @@ export function SectionStaffPage() {
         mobile: createForm.mobile.trim() || undefined,
         password: createForm.password,
         roleCodes: ['SECTION_STAFF'],
-        permissionCodes: createForm.useCustomPermissions
-          ? createSelectedPerms
-          : undefined,
+        permissionCodes: normalizeSectionPermissions(createSelectedPerms),
       }),
     onSuccess: () => {
       toast.success('Section Staff member created successfully.');
@@ -296,9 +284,8 @@ export function SectionStaffPage() {
         email: '',
         mobile: '',
         password: '',
-        useCustomPermissions: false,
       });
-      setCreateSelectedPerms([]);
+      setCreateSelectedPerms(new Set(SECTION_ALLOWED_PERMISSION_CODES));
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -338,22 +325,15 @@ export function SectionStaffPage() {
     mutationFn: ({
       publicId,
       permissionCodes,
-      resetToRoleDefaults,
     }: {
       publicId: string;
-      permissionCodes?: string[];
-      resetToRoleDefaults?: boolean;
+      permissionCodes: string[];
     }) =>
       usersApi.assignPermissions(publicId, {
         permissionCodes,
-        resetToRoleDefaults,
       }),
-    onSuccess: (_, vars) => {
-      toast.success(
-        vars.resetToRoleDefaults
-          ? 'Permissions reset to SECTION_STAFF role defaults.'
-          : 'Individual staff permissions updated successfully.',
-      );
+    onSuccess: () => {
+      toast.success('Section Staff permissions updated successfully.');
       queryClient.invalidateQueries({ queryKey: ['section-staff'] });
       setPermStaff(null);
     },
@@ -362,10 +342,8 @@ export function SectionStaffPage() {
 
   const openPermissionsModal = (staff: UserListItem) => {
     setPermStaff(staff);
-    setSelectedPerms(new Set(staff.permissions ?? []));
-    setPermSearch('');
-    setPermModuleFilter('ALL');
-    setShowAssignedOnly(false);
+    setSelectedPerms(new Set(normalizeSectionPermissions(staff.permissions ?? [])));
+    setExpandedCapId(null);
   };
 
   const openEditModal = (staff: UserListItem) => {
@@ -382,62 +360,13 @@ export function SectionStaffPage() {
       const next = new Set(prev);
       if (next.has(code)) next.delete(code);
       else next.add(code);
-      return next;
+      return new Set(normalizeSectionPermissions(next));
     });
   };
-
-  const toggleModulePerms = (items: PermissionItem[], selectAll: boolean) => {
-    setSelectedPerms((prev) => {
-      const next = new Set(prev);
-      for (const item of items) {
-        if (selectAll) next.add(item.code);
-        else next.delete(item.code);
-      }
-      return next;
-    });
-  };
-
-  const filteredPermissionGroups = React.useMemo(() => {
-    const q = permSearch.trim().toLowerCase();
-    return groupedPermissions
-      .filter((g) => permModuleFilter === 'ALL' || g.module === permModuleFilter)
-      .map((g) => ({
-        ...g,
-        items: g.items.filter((item) => {
-          if (showAssignedOnly && !selectedPerms.has(item.code)) return false;
-          if (!q) return true;
-          return (
-            item.name.toLowerCase().includes(q) ||
-            item.code.toLowerCase().includes(q) ||
-            g.module.toLowerCase().includes(q) ||
-            (item.description ?? '').toLowerCase().includes(q)
-          );
-        }),
-      }))
-      .filter((g) => g.items.length > 0);
-  }, [groupedPermissions, permModuleFilter, permSearch, showAssignedOnly, selectedPerms]);
-
-  const filteredCreatePermGroups = React.useMemo(() => {
-    const q = createPermSearch.trim().toLowerCase();
-    return groupedPermissions
-      .map((g) => ({
-        ...g,
-        items: g.items.filter((item) => {
-          if (!q) return true;
-          return (
-            item.name.toLowerCase().includes(q) ||
-            item.code.toLowerCase().includes(q) ||
-            g.module.toLowerCase().includes(q)
-          );
-        }),
-      }))
-      .filter((g) => g.items.length > 0);
-  }, [groupedPermissions, createPermSearch]);
 
   const summarizeCapabilities = (perms: string[] = []) => {
     const permSet = new Set(perms);
     return SECTION_MODULE_CAPABILITIES.filter((cap) => {
-      // Check core permissions (excluding shared dashboard.view) so badge accurately reflects capability
       const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
       const matched = core.filter((p) => permSet.has(p)).length;
       return matched > 0 && matched >= Math.ceil(core.length / 2);
@@ -456,19 +385,33 @@ export function SectionStaffPage() {
     } else {
       for (const p of capPerms) next.add(p);
     }
-    return next;
+    return new Set(normalizeSectionPermissions(next));
   };
+
+  const enabledCapabilityCount = React.useMemo(() => {
+    return SECTION_MODULE_CAPABILITIES.filter((cap) => {
+      const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
+      return core.every((p) => selectedPerms.has(p));
+    }).length;
+  }, [selectedPerms]);
+
+  const createEnabledCapabilityCount = React.useMemo(() => {
+    return SECTION_MODULE_CAPABILITIES.filter((cap) => {
+      const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
+      return core.every((p) => createSelectedPerms.has(p));
+    }).length;
+  }, [createSelectedPerms]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Section Staff & Individual Permissions"
-        description="View university Section Staff members and configure unique, per-staff permission sets tailored to each officer's duties."
+        description="Manage University Section Staff accounts and assign only the 9 Section Module capabilities per officer. Super Admin system modules remain restricted."
         actions={
           canCreate && (
             <Button
               onClick={() => {
-                setCreateSelectedPerms(defaultSectionRolePerms);
+                setCreateSelectedPerms(new Set(SECTION_ALLOWED_PERMISSION_CODES));
                 setCreateOpen(true);
               }}
             >
@@ -543,7 +486,7 @@ export function SectionStaffPage() {
               Section Staff Directory ({staffList.length})
             </CardTitle>
             <p className="mt-0.5 text-xs text-slate-500">
-              Each Section Staff officer can have their own individual permissions independent of other staff.
+              Each Section Staff officer can be granted any subset of the 9 Section Module capabilities.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -579,7 +522,7 @@ export function SectionStaffPage() {
               <EmptyState
                 icon={<UserCog className="h-5 w-5" />}
                 title="No Section Staff found"
-                description="Create a Section Staff account and assign their individual permissions."
+                description="Create a Section Staff account and assign their Section Module capabilities."
               />
             </div>
           ) : (
@@ -589,7 +532,7 @@ export function SectionStaffPage() {
                   <tr>
                     <th className="px-4 py-3">Staff Officer</th>
                     <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Permission Profile</th>
+                    <th className="px-4 py-3">Access Summary</th>
                     <th className="px-4 py-3">Section Module Capabilities</th>
                     <th className="px-4 py-3">Last Login</th>
                     <th className="px-4 py-3 text-right">Actions</th>
@@ -611,12 +554,9 @@ export function SectionStaffPage() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant={staff.hasCustomPermissions ? 'accent' : 'default'}>
-                              {staff.hasCustomPermissions ? 'Custom Permissions' : 'Role Defaults'}
+                            <Badge variant={enabledCaps.length > 0 ? 'accent' : 'muted'}>
+                              {enabledCaps.length} / {SECTION_MODULE_CAPABILITIES.length} capabilities
                             </Badge>
-                            <span className="font-mono text-[11px] font-semibold text-slate-600">
-                              {staff.permissionCount ?? staff.permissions?.length ?? 0} perms
-                            </span>
                           </div>
                         </td>
                         <td className="px-4 py-3">
@@ -688,13 +628,13 @@ export function SectionStaffPage() {
       </Card>
 
       {/* =====================================================================
-          MODAL 1: MANAGE INDIVIDUAL STAFF PERMISSIONS
+          MODAL 1: MANAGE INDIVIDUAL SECTION STAFF PERMISSIONS (9 CAPABILITIES ONLY)
       ===================================================================== */}
       <Modal
         open={Boolean(permStaff)}
         onClose={() => setPermStaff(null)}
-        title={`Manage Permissions — ${permStaff?.fullName ?? ''}`}
-        description="Check or uncheck any permissions for this specific Section Staff member. Changes take effect immediately on their account."
+        title={`Section Module Permissions — ${permStaff?.fullName ?? ''}`}
+        description="Enable or disable Section Module capabilities for this officer. Super Admin system modules are excluded."
         maxWidthClass="max-w-4xl"
       >
         {permStaff && (
@@ -703,19 +643,21 @@ export function SectionStaffPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Shield className="h-4 w-4 text-accent" />
                 <span className="font-semibold text-slate-900">
-                  Selected: {selectedPerms.size} / {sectionStaffPermissions.length} Section Staff permissions
+                  Enabled: {enabledCapabilityCount} / {SECTION_MODULE_CAPABILITIES.length} Section Module Capabilities
                 </span>
-                <Badge variant={permStaff.hasCustomPermissions ? 'accent' : 'default'}>
-                  {permStaff.hasCustomPermissions ? 'Currently Custom' : 'Currently Role Defaults'}
-                </Badge>
+                <span className="text-slate-500">
+                  ({selectedPerms.size} / {SECTION_ALLOWED_PERMISSION_CODES.length} permissions)
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setSelectedPerms(new Set(permStaff.rolePermissions ?? defaultSectionRolePerms))}
+                  onClick={() =>
+                    setSelectedPerms(new Set(SECTION_ALLOWED_PERMISSION_CODES))
+                  }
                 >
-                  Load Role Defaults
+                  Select All 9
                 </Button>
                 <Button
                   size="sm"
@@ -727,152 +669,92 @@ export function SectionStaffPage() {
               </div>
             </div>
 
-            {/* 3.4 Section Module — 9 Functional Capability Quick Toggles */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  Section Module Capabilities (One-Click Toggle)
-                </p>
-                <span className="text-[11px] text-slate-500">
-                  Click any function to enable/disable all its permissions
-                </span>
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {SECTION_MODULE_CAPABILITIES.map((cap) => {
-                  const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
-                  const matched = core.filter((p) => selectedPerms.has(p)).length;
-                  const isFullyOn = matched === core.length;
-                  const isPartial = matched > 0 && !isFullyOn;
-                  return (
+            {/* 9 Section Module Capabilities Grid */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {SECTION_MODULE_CAPABILITIES.map((cap) => {
+                const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
+                const matched = core.filter((p) => selectedPerms.has(p)).length;
+                const isFullyOn = matched === core.length;
+                const isPartial = matched > 0 && !isFullyOn;
+                const isExpanded = expandedCapId === cap.id;
+
+                return (
+                  <div
+                    key={cap.id}
+                    className={`flex flex-col justify-between rounded-xl border p-3 transition-all ${
+                      isFullyOn
+                        ? 'border-teal-500 bg-teal-50/60 ring-1 ring-teal-500/25'
+                        : isPartial
+                          ? 'border-amber-300 bg-amber-50/40'
+                          : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
                     <button
-                      key={cap.id}
                       type="button"
                       onClick={() =>
                         setSelectedPerms((prev) => toggleCapabilityInSet(cap.permissions, prev))
                       }
-                      className={`rounded-xl border p-2.5 text-left transition-all ${
-                        isFullyOn
-                          ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500/30'
-                          : isPartial
-                            ? 'border-amber-300 bg-amber-50/50'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                      }`}
+                      className="text-left"
                     >
-                      <div className="flex items-center justify-between gap-1">
+                      <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-bold text-slate-900">{cap.label}</span>
                         <Badge variant={isFullyOn ? 'success' : isPartial ? 'warning' : 'muted'}>
                           {matched}/{core.length}
                         </Badge>
                       </div>
-                      <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                      <p className="mt-1.5 text-[11px] leading-snug text-slate-500">
                         {cap.description}
                       </p>
                     </button>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* Search & Module Filter */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 min-w-[200px]">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="search"
-                  value={permSearch}
-                  onChange={(e) => setPermSearch(e.target.value)}
-                  placeholder="Search permission by name, code, or module..."
-                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs focus:border-accent focus:outline-none"
-                />
-              </div>
-              <select
-                value={permModuleFilter}
-                onChange={(e) => setPermModuleFilter(e.target.value)}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium"
-              >
-                <option value="ALL">All Modules ({groupedPermissions.length})</option>
-                {groupedPermissions.map((g) => (
-                  <option key={g.module} value={g.module}>
-                    {g.module} ({g.items.length})
-                  </option>
-                ))}
-              </select>
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={showAssignedOnly}
-                  onChange={(e) => setShowAssignedOnly(e.target.checked)}
-                />
-                Assigned only
-              </label>
-            </div>
+                    <div className="mt-2.5 border-t border-slate-200/70 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedCapId(isExpanded ? null : cap.id)}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900"
+                      >
+                        {isExpanded ? (
+                          <>
+                            <ChevronUp className="h-3.5 w-3.5" />
+                            Hide permissions
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="h-3.5 w-3.5" />
+                            Fine-tune ({matched}/{core.length})
+                          </>
+                        )}
+                      </button>
 
-            {/* Module-Grouped Permission Matrix */}
-            <div className="max-h-[46vh] space-y-3 overflow-y-auto pr-1">
-              {filteredPermissionGroups.map((group) => {
-                const assignedInGroup = group.items.filter((i) =>
-                  selectedPerms.has(i.code),
-                ).length;
-                return (
-                  <div
-                    key={group.module}
-                    className="rounded-xl border border-slate-200/90 bg-white p-3.5"
-                  >
-                    <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                          {group.module}
-                        </span>
-                        <Badge variant={assignedInGroup > 0 ? 'accent' : 'muted'}>
-                          {assignedInGroup} / {group.items.length}
-                        </Badge>
-                      </div>
-                      <div className="flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleModulePerms(group.items, true)}
-                          className="text-[11px] font-semibold text-teal-700 hover:underline"
-                        >
-                          Select all
-                        </button>
-                        <span className="text-slate-300">|</span>
-                        <button
-                          type="button"
-                          onClick={() => toggleModulePerms(group.items, false)}
-                          className="text-[11px] font-semibold text-slate-500 hover:underline"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {group.items.map((item) => {
-                        const checked = selectedPerms.has(item.code);
-                        return (
-                          <label
-                            key={item.code}
-                            className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-xs transition-colors ${
-                              checked
-                                ? 'border-teal-300 bg-teal-50/40'
-                                : 'border-slate-100 bg-slate-50/40 hover:bg-slate-50'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => togglePerm(item.code)}
-                              className="mt-0.5 rounded border-slate-300 text-accent focus:ring-accent"
-                            />
-                            <div className="min-w-0">
-                              <p className="font-semibold text-slate-800">{item.name}</p>
-                              <p className="truncate font-mono text-[10px] text-slate-500">
-                                {item.code}
-                              </p>
-                            </div>
-                          </label>
-                        );
-                      })}
+                      {isExpanded && (
+                        <div className="mt-2 space-y-1.5">
+                          {core.map((code) => {
+                            const meta = permissionMetaByCode.get(code);
+                            const checked = selectedPerms.has(code);
+                            return (
+                              <label
+                                key={code}
+                                className="flex cursor-pointer items-start gap-2 rounded-md border border-slate-200/80 bg-white/90 px-2 py-1.5 text-[11px]"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => togglePerm(code)}
+                                  className="mt-0.5 rounded border-slate-300 text-accent focus:ring-accent"
+                                />
+                                <div className="min-w-0">
+                                  <p className="font-medium text-slate-800">
+                                    {meta?.name ?? code}
+                                  </p>
+                                  <p className="truncate font-mono text-[10px] text-slate-400">
+                                    {code}
+                                  </p>
+                                </div>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -880,37 +762,22 @@ export function SectionStaffPage() {
             </div>
 
             {/* Footer Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-4">
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-4">
+              <Button variant="secondary" onClick={() => setPermStaff(null)}>
+                Cancel
+              </Button>
               <Button
-                variant="outline"
-                disabled={savePermissionsMutation.isPending}
+                loading={savePermissionsMutation.isPending}
                 onClick={() =>
                   savePermissionsMutation.mutate({
                     publicId: permStaff.publicId,
-                    resetToRoleDefaults: true,
+                    permissionCodes: normalizeSectionPermissions(selectedPerms),
                   })
                 }
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Reset to Role Defaults
+                <CheckCircle2 className="h-4 w-4" />
+                Save Section Permissions
               </Button>
-              <div className="flex gap-2">
-                <Button variant="secondary" onClick={() => setPermStaff(null)}>
-                  Cancel
-                </Button>
-                <Button
-                  loading={savePermissionsMutation.isPending}
-                  onClick={() =>
-                    savePermissionsMutation.mutate({
-                      publicId: permStaff.publicId,
-                      permissionCodes: Array.from(selectedPerms),
-                    })
-                  }
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Save Staff Permissions
-                </Button>
-              </div>
             </div>
           </div>
         )}
@@ -923,8 +790,8 @@ export function SectionStaffPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         title="Add Section Staff Officer"
-        description="Create a new SECTION_STAFF account with either default role permissions or a custom permission set."
-        maxWidthClass="max-w-2xl"
+        description="Create a new SECTION_STAFF account and select which of the 9 Section Module capabilities they can access."
+        maxWidthClass="max-w-3xl"
       >
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -956,91 +823,64 @@ export function SectionStaffPage() {
             />
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-              <input
-                type="checkbox"
-                checked={createForm.useCustomPermissions}
-                onChange={(e) => {
-                  const checked = e.target.checked;
-                  setCreateForm((f) => ({ ...f, useCustomPermissions: checked }));
-                  if (checked && createSelectedPerms.length === 0) {
-                    setCreateSelectedPerms(defaultSectionRolePerms);
+          <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-800">
+                Section Module Capabilities ({createEnabledCapabilityCount} / {SECTION_MODULE_CAPABILITIES.length} selected)
+              </p>
+              <div className="flex gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setCreateSelectedPerms(new Set(SECTION_ALLOWED_PERMISSION_CODES))
                   }
-                }}
-              />
-              Assign custom individual permissions right now ({createSelectedPerms.length} selected)
-            </label>
-
-            {createForm.useCustomPermissions && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap gap-1.5">
-                  {SECTION_MODULE_CAPABILITIES.map((cap) => {
-                    const currentSet = new Set(createSelectedPerms);
-                    const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
-                    const isOn = core.every((p) => currentSet.has(p));
-                    return (
-                      <button
-                        key={cap.id}
-                        type="button"
-                        onClick={() =>
-                          setCreateSelectedPerms(
-                            Array.from(toggleCapabilityInSet(cap.permissions, currentSet)),
-                          )
-                        }
-                        className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors ${
-                          isOn
-                            ? 'border-teal-500 bg-teal-600 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {cap.shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-                <input
-                  type="search"
-                  value={createPermSearch}
-                  onChange={(e) => setCreatePermSearch(e.target.value)}
-                  placeholder="Filter individual permissions..."
-                  className="h-8 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs focus:border-accent focus:outline-none"
-                />
-                <div className="max-h-52 space-y-2 overflow-y-auto pr-1">
-                  {filteredCreatePermGroups.map((group) => (
-                    <div key={group.module} className="rounded-lg border border-slate-200 bg-white p-2.5">
-                      <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        {group.module}
-                      </p>
-                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                        {group.items.map((item) => {
-                          const checked = createSelectedPerms.includes(item.code);
-                          return (
-                            <label
-                              key={item.code}
-                              className="flex cursor-pointer items-center gap-2 text-xs text-slate-700"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  setCreateSelectedPerms((prev) =>
-                                    prev.includes(item.code)
-                                      ? prev.filter((c) => c !== item.code)
-                                      : [...prev, item.code],
-                                  )
-                                }
-                              />
-                              <span className="truncate">{item.name}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                >
+                  Select All 9
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCreateSelectedPerms(new Set())}
+                >
+                  Clear All
+                </Button>
               </div>
-            )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              {SECTION_MODULE_CAPABILITIES.map((cap) => {
+                const core = cap.permissions.filter((p) => p !== 'section.dashboard.view');
+                const matched = core.filter((p) => createSelectedPerms.has(p)).length;
+                const isOn = matched === core.length;
+                return (
+                  <button
+                    key={cap.id}
+                    type="button"
+                    onClick={() =>
+                      setCreateSelectedPerms((prev) =>
+                        toggleCapabilityInSet(cap.permissions, prev),
+                      )
+                    }
+                    className={`rounded-xl border p-2.5 text-left transition-all ${
+                      isOn
+                        ? 'border-teal-500 bg-teal-50/70 ring-1 ring-teal-500/30'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-bold text-slate-900">{cap.label}</span>
+                      <Badge variant={isOn ? 'success' : 'muted'}>
+                        {matched}/{core.length}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-[10px] leading-snug text-slate-500">
+                      {cap.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">

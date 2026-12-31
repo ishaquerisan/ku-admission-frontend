@@ -510,7 +510,9 @@ export function AllotmentWorkspacePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {(roundsQuery.data ?? []).map((r) => (
+                {[...(roundsQuery.data ?? [])]
+                  .sort((a, b) => b.roundNumber - a.roundNumber)
+                  .map((r) => (
                   <tr key={r.publicId}>
                     <td className="py-2 pr-3 font-medium">R{r.roundNumber}</td>
                     <td className="py-2 pr-3 font-semibold">{r.roundCode}</td>

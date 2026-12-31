@@ -42,7 +42,11 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { useAdmissionContext } from '@/app/providers/AdmissionContextProvider';
 import { ROUTE_PATHS } from '@/app/router/route-paths';
 import { PERMISSIONS } from '@/constants/permissions';
-import { hasPermission } from '@/lib/permissions';
+import {
+  getPortalHomePath,
+  hasPermission,
+  isSectionStaffOnly,
+} from '@/lib/permissions';
 import { dashboardApi } from '@/features/dashboard/api/dashboard.api';
 import { cn } from '@/lib/utils';
 
@@ -73,6 +77,113 @@ function getStreamDisplayLabel(code: string): string {
     default:
       return code.toUpperCase();
   }
+}
+
+function buildSectionStaffNavGroups(streamCode: string): NavGroup[] {
+  const code = (streamCode || 'UG').toUpperCase();
+  const label = getStreamDisplayLabel(code);
+
+  return [
+    {
+      id: 'section-operations',
+      title: `${label} Section Operations`,
+      sectionScope: 'stream',
+      items: [
+        {
+          label: 'Live Statistics & Work Queue',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=overview`,
+          icon: Activity,
+          permission: PERMISSIONS.SECTION_STATISTICS_VIEW,
+        },
+        {
+          label: 'Student Verification & Profile Edit',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=students`,
+          icon: UserCheck,
+          permission: PERMISSIONS.SECTION_STUDENTS_VIEW,
+        },
+        {
+          label: `${label} Applications`,
+          to: ROUTE_PATHS.ADMIN_APPLICATIONS,
+          icon: ScrollText,
+          permission: PERMISSIONS.APPLICATIONS_READ,
+        },
+        {
+          label: 'Correction Requests',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=corrections`,
+          icon: FilePenLine,
+          permission: PERMISSIONS.SECTION_CORRECTIONS_PROCESS,
+        },
+      ],
+    },
+    {
+      id: 'section-memos-refunds',
+      title: `${label} Memos, Refunds & Trial`,
+      sectionScope: 'stream',
+      items: [
+        {
+          label: 'Refunds (L9)',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=refunds`,
+          icon: ReceiptIndianRupee,
+          permission: PERMISSIONS.SECTION_REFUNDS_VIEW,
+        },
+        {
+          label: `${label} Defect Memos & Re-Admit`,
+          to: `${ROUTE_PATHS.ADMISSION_CONFIRMATION}?tab=defects`,
+          icon: FileWarning,
+          permission: PERMISSIONS.DEFECT_MEMO_VIEW,
+        },
+        {
+          label: 'Reconsider Requests',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=memos`,
+          icon: ClipboardCheck,
+          permission: PERMISSIONS.SECTION_MEMOS_ISSUE,
+        },
+        {
+          label: 'Trial Registration (Sandbox)',
+          to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=trial`,
+          icon: FlaskConical,
+          permission: PERMISSIONS.SECTION_TRIAL_REGISTRATION_MANAGE,
+        },
+      ],
+    },
+    {
+      id: 'section-colleges-seats',
+      title: 'Colleges, Seat Matrix & Spot',
+      sectionScope: 'common',
+      items: [
+        {
+          label: 'Colleges',
+          to: ROUTE_PATHS.COLLEGES,
+          icon: Building2,
+          permission: PERMISSIONS.COLLEGES_READ,
+        },
+        {
+          label: `${label} Courses / Programmes`,
+          to: ROUTE_PATHS.COURSES,
+          icon: BookOpen,
+          permission: PERMISSIONS.COURSES_READ,
+        },
+        {
+          label: `${label} College Offerings`,
+          to: ROUTE_PATHS.COLLEGE_COURSE_OFFERINGS,
+          icon: Link2,
+          permission: PERMISSIONS.COLLEGE_COURSE_OFFERINGS_READ,
+        },
+        {
+          label: `${label} Seat Matrix`,
+          to: ROUTE_PATHS.SEAT_MATRIX_WORKSPACE,
+          icon: Layers,
+          permission: PERMISSIONS.SEAT_MATRIX_VIEW,
+        },
+        {
+          label: `${label} Spot & Vacancies`,
+          to: ROUTE_PATHS.COLLEGE_OPERATIONS,
+          icon: Building2,
+          permission: PERMISSIONS.COLLEGE_VACANCY_VIEW,
+        },
+      ],
+    },
+  ];
 }
 
 function buildNavGroupsForStream(streamCode: string): NavGroup[] {
@@ -498,9 +609,25 @@ export function AdminLayout() {
     navigate(ROUTE_PATHS.LOGIN, { replace: true });
   };
 
+  const sectionStaffMode = isSectionStaffOnly(user);
+  const homePath = React.useMemo(() => getPortalHomePath(user), [user]);
+
+  React.useEffect(() => {
+    if (
+      sectionStaffMode &&
+      location.pathname === ROUTE_PATHS.DASHBOARD &&
+      homePath !== ROUTE_PATHS.DASHBOARD
+    ) {
+      navigate(homePath, { replace: true });
+    }
+  }, [sectionStaffMode, location.pathname, homePath, navigate]);
+
   const navGroups = React.useMemo(
-    () => buildNavGroupsForStream(activeStreamCode),
-    [activeStreamCode],
+    () =>
+      sectionStaffMode
+        ? buildSectionStaffNavGroups(activeStreamCode)
+        : buildNavGroupsForStream(activeStreamCode),
+    [activeStreamCode, sectionStaffMode],
   );
 
   const visibleGroups = React.useMemo(() => {
@@ -553,7 +680,7 @@ export function AdminLayout() {
     <div className="flex h-full flex-col bg-gradient-to-b from-[#0B1F36] via-[#0F2942] to-[#091A2E] text-white shadow-xl">
       {/* Brand Header */}
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
-        <Link to={ROUTE_PATHS.DASHBOARD} className="flex items-center gap-3 overflow-hidden">
+        <Link to={homePath} className="flex items-center gap-3 overflow-hidden">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 p-1 ring-1 ring-white/15">
             <img
               src="/assets/ku-crest.svg"
@@ -567,7 +694,7 @@ export function AdminLayout() {
                 Kannur University
               </p>
               <p className="truncate text-sm font-bold tracking-tight text-white">
-                {activeStreamLabel} Admin Portal
+                {activeStreamLabel} {sectionStaffMode ? 'Section Portal' : 'Admin Portal'}
               </p>
             </div>
           )}
