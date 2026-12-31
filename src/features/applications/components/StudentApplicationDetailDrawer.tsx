@@ -4,10 +4,12 @@ import {
   BookOpen,
   Building2,
   Calculator,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   FileCheck2,
+  FileWarning,
   GraduationCap,
   ListOrdered,
   Mail,
@@ -15,6 +17,7 @@ import {
   Pencil,
   Phone,
   ShieldCheck,
+  Sparkles,
   User,
 } from 'lucide-react';
 import type {
@@ -45,7 +48,13 @@ interface StudentApplicationDetailDrawerProps {
   onEdit?: () => void;
 }
 
-type DetailTab = 'overview' | 'academic' | 'options_index' | 'claims_docs' | 'timeline';
+type DetailTab =
+  | 'overview'
+  | 'academic'
+  | 'options_index'
+  | 'allotment_admission'
+  | 'claims_docs'
+  | 'timeline';
 
 function formatBytes(bytes: number): string {
   if (!bytes || bytes <= 0) return '—';
@@ -63,14 +72,42 @@ function getInitials(name?: string | null): string {
     .join('');
 }
 
-function statusBadgeVariant(status?: string): 'success' | 'warning' | 'danger' | 'primary' | 'default' {
-  if (status === 'COMPLETED' || status === 'SUBMITTED' || status === 'PAID' || status === 'ELIGIBLE') {
+function statusBadgeVariant(status?: string | null): 'success' | 'warning' | 'danger' | 'primary' | 'default' {
+  if (
+    status === 'COMPLETED' ||
+    status === 'SUBMITTED' ||
+    status === 'PAID' ||
+    status === 'ELIGIBLE' ||
+    status === 'APPROVED' ||
+    status === 'ACTIVE' ||
+    status === 'ALLOCATED' ||
+    status === 'PERMANENTLY_JOINED' ||
+    status === 'VERIFIED' ||
+    status === 'REPORTED' ||
+    status === 'ACCEPTED' ||
+    status === 'RESOLVED' ||
+    status === 'ISSUED'
+  ) {
     return 'success';
   }
-  if (status === 'NOT_ELIGIBLE' || status === 'REJECTED' || status === 'FAILED') {
+  if (
+    status === 'NOT_ELIGIBLE' ||
+    status === 'REJECTED' ||
+    status === 'FAILED' ||
+    status === 'CANCELLED' ||
+    status === 'JOINING_CANCELLED' ||
+    status === 'DECLINED' ||
+    status === 'EXPIRED'
+  ) {
     return 'danger';
   }
-  if (status === 'AWAITING_PAYMENT' || status === 'PENDING' || status === 'DRAFT') {
+  if (
+    status === 'AWAITING_PAYMENT' ||
+    status === 'PENDING' ||
+    status === 'DRAFT' ||
+    status === 'TEMPORARILY_JOINED' ||
+    status === 'DEFECT_MEMO_ISSUED'
+  ) {
     return 'warning';
   }
   return 'primary';
@@ -103,6 +140,18 @@ export function StudentApplicationDetailDrawer({
   const subjectMarks = application?.academicRecord?.subjectMarks ?? [];
   const claims = application?.claims ?? [];
   const documents = application?.documents ?? [];
+  const journey = application?.admissionJourney;
+  const allotments = journey?.allotments ?? [];
+  const spotAdmissions = journey?.spotAdmissions ?? [];
+  const quotaAdmissions = journey?.quotaAdmissions ?? [];
+  const defectMemos = journey?.defectMemos ?? [];
+  const transferCertificates = journey?.transferCertificates ?? [];
+  const admissionRecordCount =
+    allotments.length + spotAdmissions.length + quotaAdmissions.length;
+
+  const activeQuota = quotaAdmissions.find((q) => q.status === 'APPROVED') ?? quotaAdmissions[0];
+  const activeSpot = spotAdmissions.find((s) => s.status !== 'CANCELLED') ?? spotAdmissions[0];
+  const activeAllotment = allotments.find((a) => a.isCurrent) ?? allotments[0];
 
   // Map coursePublicId -> generated index evaluation for quick lookup on applied options
   const indexByCoursePublicId = React.useMemo(() => {
@@ -130,6 +179,11 @@ export function StudentApplicationDetailDrawer({
       key: 'options_index',
       label: 'Options & Index Marks',
       count: options.length + indexEvaluations.length > 0 ? options.length : undefined,
+    },
+    {
+      key: 'allotment_admission',
+      label: 'Allotment & Admission',
+      count: admissionRecordCount,
     },
     { key: 'claims_docs', label: 'Claims & Docs', count: claims.length + documents.length },
     { key: 'timeline', label: 'Timeline', count: history.length },
@@ -271,6 +325,43 @@ export function StudentApplicationDetailDrawer({
                 </p>
               </div>
             </div>
+
+            {/* Live Allotment / Spot / Quota Admission Highlight Strip */}
+            {(activeQuota || activeSpot || activeAllotment) && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-700" />
+                  {activeQuota && activeQuota.status === 'APPROVED' ? (
+                    <span className="font-semibold text-teal-950">
+                      Admitted via Quota ({activeQuota.poolCode}): {activeQuota.programmeName} @{' '}
+                      {activeQuota.collegeName}
+                    </span>
+                  ) : activeSpot ? (
+                    <span className="font-semibold text-teal-950">
+                      Spot Admission ({activeSpot.poolCode}): {activeSpot.programmeName} @{' '}
+                      {activeSpot.collegeName}
+                    </span>
+                  ) : activeAllotment ? (
+                    <span className="font-semibold text-teal-950">
+                      CAP Allotment (Round {activeAllotment.roundNumber} · {activeAllotment.poolCode}):{' '}
+                      {activeAllotment.programmeName} @ {activeAllotment.collegeName}
+                    </span>
+                  ) : activeQuota ? (
+                    <span className="font-semibold text-teal-950">
+                      Quota Proposal ({activeQuota.poolCode} · {activeQuota.status}):{' '}
+                      {activeQuota.programmeName} @ {activeQuota.collegeName}
+                    </span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('allotment_admission')}
+                  className="font-semibold text-teal-800 underline hover:text-teal-950"
+                >
+                  View Full Admission Details →
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Navigation Tabs */}
@@ -717,6 +808,304 @@ export function StudentApplicationDetailDrawer({
                   </div>
                 )}
               </div>
+            </div>
+          )}
+
+          {/* TAB 3B: Complete Allotment, Joining, Spot & Quota Admission Details */}
+          {activeTab === 'allotment_admission' && (
+            <div className="space-y-4">
+              {/* 1. CAP Allotments & College Joining */}
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
+                  <GraduationCap className="h-4 w-4" />
+                  CAP Allotment &amp; College Joining ({allotments.length})
+                </h4>
+                {allotments.length === 0 ? (
+                  <p className="rounded-md border border-dashed border-border bg-slate-50 p-3.5 text-center text-xs text-foreground-muted">
+                    No CAP allotment records found for this student yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {allotments.map((al) => (
+                      <div
+                        key={al.publicId}
+                        className={`rounded-lg border p-3.5 text-xs ${
+                          al.isCurrent
+                            ? 'border-teal-300 bg-teal-50/40'
+                            : 'border-border bg-slate-50/60'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-slate-900">
+                                Round {al.roundNumber}: {al.roundName}
+                              </span>
+                              <Badge variant={al.isCurrent ? 'success' : 'muted'}>
+                                {al.isCurrent ? 'Current Allotment' : al.status}
+                              </Badge>
+                              <Badge variant="accent">{al.poolCode}</Badge>
+                              <Badge variant="default">Option #{al.allottedPriority}</Badge>
+                              <Badge variant="muted">Rank #{al.rankUsed}</Badge>
+                            </div>
+                            <p className="mt-1.5 text-sm font-semibold text-foreground">
+                              {al.programmeName} ({al.programmeCode})
+                            </p>
+                            <p className="text-foreground-muted">
+                              {al.collegeName} ({al.collegeCode}) · Seat Type: {al.seatType}
+                            </p>
+                          </div>
+                          {al.allottedAt && (
+                            <span className="text-[11px] text-foreground-muted">
+                              Allotted {formatDateTimeIST(al.allottedAt)}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Confirmation, Payment, Reporting, Verification & Joining Grid */}
+                        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-200/80 pt-2.5 sm:grid-cols-5">
+                          <div>
+                            <p className="text-[10px] uppercase text-foreground-muted">Response</p>
+                            <Badge variant={statusBadgeVariant(al.responseStatus)} className="mt-0.5">
+                              {al.responseStatus || 'PENDING'}
+                            </Badge>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-foreground-muted">Admission Fee</p>
+                            <Badge variant={statusBadgeVariant(al.paymentStatus)} className="mt-0.5">
+                              {al.paymentStatus || 'NOT_STARTED'}
+                            </Badge>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-foreground-muted">Reporting</p>
+                            <Badge variant={statusBadgeVariant(al.reportingStatus)} className="mt-0.5">
+                              {al.reportingStatus || 'NOT_REPORTED'}
+                            </Badge>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-foreground-muted">Doc Verify</p>
+                            <Badge
+                              variant={statusBadgeVariant(al.documentVerificationStatus)}
+                              className="mt-0.5"
+                            >
+                              {al.documentVerificationStatus || 'NOT_STARTED'}
+                            </Badge>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase text-foreground-muted">Joining Status</p>
+                            <Badge variant={statusBadgeVariant(al.joiningStatus)} className="mt-0.5">
+                              {al.joiningStatus || 'NOT_JOINED'}
+                            </Badge>
+                          </div>
+                        </div>
+
+                        {(al.acceptanceReference || al.overallStatus) && (
+                          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-foreground-muted">
+                            {al.acceptanceReference && (
+                              <span>
+                                Ref:{' '}
+                                <strong className="font-mono text-foreground">
+                                  {al.acceptanceReference}
+                                </strong>
+                              </span>
+                            )}
+                            {al.overallStatus && (
+                              <span>
+                                Stage: <strong className="text-foreground">{al.overallStatus}</strong>
+                              </span>
+                            )}
+                            {al.reportedAt && (
+                              <span>Reported: {formatDateTimeIST(al.reportedAt)}</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Spot Admission Records */}
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
+                  <Sparkles className="h-4 w-4" />
+                  Spot Admission ({spotAdmissions.length})
+                </h4>
+                {spotAdmissions.length === 0 ? (
+                  <p className="text-xs text-foreground-muted">
+                    Not admitted through Spot Admission.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {spotAdmissions.map((sp) => (
+                      <div
+                        key={sp.publicId}
+                        className="rounded-lg border border-emerald-200 bg-emerald-50/40 p-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono font-bold text-primary">
+                                {sp.allocationReference}
+                              </span>
+                              <Badge variant={statusBadgeVariant(sp.status)}>{sp.status}</Badge>
+                              <Badge variant="accent">{sp.poolCode}</Badge>
+                              {sp.joiningStatus && (
+                                <Badge variant={statusBadgeVariant(sp.joiningStatus)}>
+                                  Joining: {sp.joiningStatus}
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="mt-1 font-semibold text-foreground">
+                              {sp.programmeName} ({sp.programmeCode})
+                            </p>
+                            <p className="text-foreground-muted">
+                              {sp.collegeName} ({sp.collegeCode}) · Session: {sp.sessionCode} · Order:{' '}
+                              {sp.approvalOrderReference}
+                            </p>
+                            {sp.remarks && (
+                              <p className="mt-1 text-[11px] text-slate-600">
+                                Remarks: {sp.remarks}
+                              </p>
+                            )}
+                          </div>
+                          {sp.allocatedAt && (
+                            <span className="text-[11px] text-foreground-muted">
+                              {formatDateTimeIST(sp.allocatedAt)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 3. Quota-Based Admissions (Sports / Management / Community / Special) */}
+              <div className="rounded-lg border border-border bg-surface p-4">
+                <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
+                  <Award className="h-4 w-4" />
+                  Quota-Based Admission — Sports / Management / Community / Special ({quotaAdmissions.length})
+                </h4>
+                {quotaAdmissions.length === 0 ? (
+                  <p className="text-xs text-foreground-muted">
+                    No Quota-based admission proposals or approvals recorded.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {quotaAdmissions.map((qa) => (
+                      <div
+                        key={qa.publicId}
+                        className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono font-bold text-primary">
+                                {qa.proposalReference}
+                              </span>
+                              <Badge variant={statusBadgeVariant(qa.status)}>
+                                {qa.status === 'APPROVED' ? 'ADMITTED (APPROVED)' : qa.status}
+                              </Badge>
+                              <Badge variant="accent">{qa.poolCode}</Badge>
+                              <Badge variant="muted">{qa.seatType}</Badge>
+                            </div>
+                            <p className="mt-1 font-semibold text-foreground">
+                              {qa.programmeName} ({qa.programmeCode})
+                            </p>
+                            <p className="text-foreground-muted">
+                              {qa.collegeName} ({qa.collegeCode}) · Policy Order:{' '}
+                              {qa.policyOrderReference}
+                              {qa.evidenceReference ? ` · Ref: ${qa.evidenceReference}` : ''}
+                            </p>
+                            {qa.decisionRemarks && (
+                              <p className="mt-1 text-[11px] text-slate-600">
+                                Decision Remarks: {qa.decisionRemarks}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-right text-[11px] text-foreground-muted">
+                            {qa.submittedAt && (
+                              <p>Submitted: {formatDateTimeIST(qa.submittedAt)}</p>
+                            )}
+                            {qa.decidedAt && <p>Decided: {formatDateTimeIST(qa.decidedAt)}</p>}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Defect Memos (if any) */}
+              {defectMemos.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-4">
+                  <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-900">
+                    <FileWarning className="h-4 w-4" />
+                    Defect Memos ({defectMemos.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {defectMemos.map((dm) => (
+                      <div
+                        key={dm.publicId}
+                        className="rounded-md border border-amber-200 bg-white p-2.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-slate-900">
+                              {dm.memoReference}
+                            </span>
+                            <Badge variant="muted">{dm.documentCode}</Badge>
+                            <Badge variant={statusBadgeVariant(dm.status)}>{dm.status}</Badge>
+                          </div>
+                          <span className="text-[11px] text-foreground-muted">
+                            {dm.collegeName}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-slate-700">{dm.defectReason}</p>
+                        {dm.resolutionRemarks && (
+                          <p className="mt-0.5 text-[11px] text-emerald-700">
+                            Resolution: {dm.resolutionRemarks}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Transfer Certificates (if any) */}
+              {transferCertificates.length > 0 && (
+                <div className="rounded-lg border border-border bg-surface p-4">
+                  <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-primary">
+                    <FileCheck2 className="h-4 w-4" />
+                    Transfer Certificates Issued ({transferCertificates.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {transferCertificates.map((tc) => (
+                      <div
+                        key={tc.publicId}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-slate-50/70 p-2.5 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono font-bold text-primary">{tc.tcNumber}</span>
+                            <Badge variant={statusBadgeVariant(tc.status)}>{tc.status}</Badge>
+                            <span className="text-foreground-muted">v{tc.versionNumber}</span>
+                          </div>
+                          <p className="mt-0.5 text-slate-700">
+                            {tc.collegeName}
+                            {tc.programmeName ? ` · ${tc.programmeName}` : ''} — {tc.reason}
+                          </p>
+                        </div>
+                        <span className="text-[11px] text-foreground-muted">
+                          Issued: {tc.issueDate}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

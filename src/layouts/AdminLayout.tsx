@@ -25,6 +25,7 @@ import {
   ListChecks,
   LogOut,
   Menu,
+  MessageSquare,
   ReceiptIndianRupee,
   ScrollText,
   Search,
@@ -144,6 +145,12 @@ function buildSectionStaffNavGroups(streamCode: string): NavGroup[] {
           icon: FlaskConical,
           permission: PERMISSIONS.SECTION_TRIAL_REGISTRATION_MANAGE,
         },
+        {
+          label: 'Section Messages',
+          to: ROUTE_PATHS.SECTION_MESSAGES,
+          icon: MessageSquare,
+          permission: PERMISSIONS.COLLEGE_MESSAGES_MANAGE,
+        },
       ],
     },
     {
@@ -180,6 +187,12 @@ function buildSectionStaffNavGroups(streamCode: string): NavGroup[] {
           to: ROUTE_PATHS.COLLEGE_OPERATIONS,
           icon: Building2,
           permission: PERMISSIONS.COLLEGE_VACANCY_VIEW,
+        },
+        {
+          label: `${label} Post-Allotment & Exam Dataset`,
+          to: ROUTE_PATHS.POST_ALLOTMENT,
+          icon: ShieldCheck,
+          permission: PERMISSIONS.POST_ALLOTMENT_VIEW,
         },
       ],
     },
@@ -335,6 +348,12 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           icon: Building2,
           permission: PERMISSIONS.COLLEGE_STUDENTS_VIEW,
         },
+        {
+          label: `${label} Post-Allotment & Exam Dataset`,
+          to: ROUTE_PATHS.POST_ALLOTMENT,
+          icon: ShieldCheck,
+          permission: PERMISSIONS.POST_ALLOTMENT_VIEW,
+        },
       ],
     },
     // 3. Memos, Refunds & Special Cases
@@ -372,6 +391,12 @@ function buildNavGroupsForStream(streamCode: string): NavGroup[] {
           to: `${ROUTE_PATHS.SECTION_ADMINISTRATION}?tab=trial`,
           icon: FlaskConical,
           permission: PERMISSIONS.SECTION_TRIAL_REGISTRATION_MANAGE,
+        },
+        {
+          label: 'Section Messages',
+          to: ROUTE_PATHS.SECTION_MESSAGES,
+          icon: MessageSquare,
+          permission: PERMISSIONS.COLLEGE_MESSAGES_MANAGE,
         },
       ],
     },
@@ -542,6 +567,8 @@ function getBreadcrumbParts(
       (tab && tabLabels[tab]) || 'Live Statistics & Work Queue',
     ];
   }
+  if (pathname.startsWith('/section-messages'))
+    return [`${streamLabel} Communication`, 'Section Messages'];
   if (pathname.startsWith('/college-operations'))
     return [`${streamLabel} Pipeline`, 'College Ops, Spot & Messages'];
   if (pathname.startsWith('/education-boards'))

@@ -20,6 +20,7 @@ export interface PortalControlsState {
   collegeAdmissionOpen: boolean;
   collegeSpotAdmissionOpen: boolean;
   allotmentFeePaymentOpen: boolean;
+  finalAdmittedVerificationOpen: boolean;
   maintenanceMode: boolean;
 }
 
@@ -30,6 +31,7 @@ export const DEFAULT_PORTAL_CONTROLS: PortalControlsState = {
   collegeAdmissionOpen: true,
   collegeSpotAdmissionOpen: true,
   allotmentFeePaymentOpen: true,
+  finalAdmittedVerificationOpen: true,
   maintenanceMode: false,
 };
 
@@ -85,6 +87,7 @@ export function usePortalControls(): PortalControlsState {
     collegeAdmissionOpen: bool('college_admission_open', true),
     collegeSpotAdmissionOpen: bool('college_spot_admission_open', true),
     allotmentFeePaymentOpen: bool('allotment_fee_payment_open', true),
+    finalAdmittedVerificationOpen: bool('final_admitted_verification_open', true),
     maintenanceMode: bool('maintenance_mode', false),
   };
 }

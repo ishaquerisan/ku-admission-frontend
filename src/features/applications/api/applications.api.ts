@@ -359,6 +359,100 @@ export interface FullApplicationDetail extends StudentApplicationSummary {
   payments?: ApplicationPaymentItem[];
   options?: ApplicationOptionPreferenceItem[];
   indexEvaluations?: ApplicationIndexEvaluationItem[];
+  admissionJourney?: StudentAdmissionJourney;
+}
+
+export interface StudentAdmissionJourney {
+  allotments: Array<{
+    publicId: string;
+    roundNumber: number;
+    roundName: string;
+    roundType: string;
+    runNumber: string;
+    runMode: string;
+    collegeName: string;
+    collegeCode: string;
+    programmeCode: string;
+    programmeName: string;
+    poolCode: string;
+    categoryCode: string;
+    seatType: string;
+    allottedPriority: number;
+    rankUsed: number;
+    status: string;
+    isCurrent: boolean;
+    allottedAt: string | null;
+    confirmationPublicId: string | null;
+    acceptanceReference: string | null;
+    responseStatus: string | null;
+    respondedAt: string | null;
+    paymentStatus: string | null;
+    reportingStatus: string | null;
+    reportedAt: string | null;
+    documentVerificationStatus: string | null;
+    joiningStatus: string | null;
+    overallStatus: string | null;
+  }>;
+  spotAdmissions: Array<{
+    publicId: string;
+    allocationReference: string;
+    sessionCode: string;
+    approvalOrderReference: string;
+    collegeName: string;
+    collegeCode: string;
+    programmeCode: string;
+    programmeName: string;
+    poolCode: string;
+    categoryCode: string;
+    seatType: string;
+    status: string;
+    allocatedAt: string | null;
+    remarks: string | null;
+    joiningStatus: string | null;
+    overallStatus: string | null;
+  }>;
+  quotaAdmissions: Array<{
+    publicId: string;
+    proposalReference: string;
+    collegeName: string;
+    collegeCode: string;
+    programmeCode: string;
+    programmeName: string;
+    poolCode: string;
+    categoryCode: string;
+    seatType: string;
+    policyOrderReference: string;
+    evidenceReference: string | null;
+    studentConsentRecorded: boolean;
+    status: string;
+    submittedAt: string | null;
+    decidedAt: string | null;
+    decisionRemarks: string | null;
+  }>;
+  defectMemos: Array<{
+    publicId: string;
+    memoReference: string;
+    documentCode: string;
+    defectReason: string;
+    requiredCorrectiveAction: string;
+    status: string;
+    isBlockingJoining: boolean;
+    issuedAt: string | null;
+    resolvedAt: string | null;
+    resolutionRemarks: string | null;
+    collegeName: string;
+  }>;
+  transferCertificates: Array<{
+    publicId: string;
+    tcNumber: string;
+    collegeName: string;
+    programmeName: string | null;
+    issueDate: string;
+    reason: string;
+    status: string;
+    isActive: boolean;
+    versionNumber: number;
+  }>;
 }
 
 export interface AdminApplicationListItem {

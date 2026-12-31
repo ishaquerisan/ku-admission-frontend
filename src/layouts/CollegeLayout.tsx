@@ -164,6 +164,13 @@ export function CollegeLayout() {
           icon: Sparkles,
           visible: canManageSpot,
         },
+        {
+          label: 'Final Admitted Verification',
+          to: `${ROUTE_PATHS.COLLEGE_HOME}/post-allotment`,
+          active: location.pathname === `${ROUTE_PATHS.COLLEGE_HOME}/post-allotment`,
+          icon: ClipboardCheck,
+          visible: true,
+        },
       ],
     },
     {

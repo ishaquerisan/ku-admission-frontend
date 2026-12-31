@@ -56,8 +56,11 @@ export const ROUTE_PATHS = {
   ADMISSION_CONFIRMATION: '/admission-confirmation',
   // Level 10 — College Admission, Verification, Spot Admissions & Section Messaging
   COLLEGE_OPERATIONS: '/college-operations',
+  SECTION_MESSAGES: '/section-messages',
   // Level 11 — Section Administration & Special Admission Routes
   SECTION_ADMINISTRATION: '/section-administration',
+  // Level 12 — Post-Third Allotment, Final Register & Exam-Ready Dataset
+  POST_ALLOTMENT: '/post-allotment',
   // Portals
   COLLEGE_HOME: '/college',
   STUDENT_HOME: '/student',

@@ -19,6 +19,10 @@ import {
   type SpotSessionItem,
   type TransferCertificateItem,
 } from '../api/college-operations.api';
+import {
+  postAllotmentApi,
+  type QuotaProposalItem,
+} from '@/features/post-allotment/api/post-allotment.api';
 import { collegesApi } from '@/features/colleges/api/colleges.api';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { PERMISSIONS } from '@/constants/permissions';
@@ -59,6 +63,8 @@ export function CollegeOperationsWorkspacePage() {
   );
   const canConfigureSpot = hasPermission(user, PERMISSIONS.COLLEGE_SPOT_ADMISSION_CONFIGURE);
   const canIssueTc = hasPermission(user, PERMISSIONS.COLLEGE_TC_ISSUE);
+  const canProposeQuota = hasPermission(user, PERMISSIONS.COLLEGE_QUOTA_PROPOSE);
+  const canDecideQuota = hasPermission(user, PERMISSIONS.SECTION_QUOTA_DECIDE);
 
   const [tab, setTab] = React.useState<TabKey>(initialTab);
   const [selectedCollegePublicId, setSelectedCollegePublicId] = React.useState('');
@@ -82,11 +88,33 @@ export function CollegeOperationsWorkspacePage() {
   const [vacancyCourseFilter, setVacancyCourseFilter] = React.useState('ALL');
   const [vacancyStatusFilter, setVacancyStatusFilter] = React.useState<'ALL' | 'AVAILABLE' | 'FULL'>('ALL');
 
-  // Quota-based admissions search & filter state
+  // Quota-based admissions search, filter & propose modal state
   const [quotaSearch, setQuotaSearch] = React.useState('');
   const [quotaCourseFilter, setQuotaCourseFilter] = React.useState('ALL');
-  const [quotaSeatTypeFilter, setQuotaSeatTypeFilter] = React.useState<'ALL' | 'REGULAR' | 'ADDITIONAL'>('ALL');
+  const [quotaSeatTypeFilter, setQuotaSeatTypeFilter] = React.useState<string>('ALL');
   const [quotaVacancyFilter, setQuotaVacancyFilter] = React.useState<'ALL' | 'AVAILABLE' | 'FULL'>('ALL');
+  const [proposeQuotaOpen, setProposeQuotaOpen] = React.useState(false);
+  const [quotaCandidateSearch, setQuotaCandidateSearch] = React.useState('');
+  const [quotaProposalForm, setQuotaProposalForm] = React.useState({
+    courseOfferingPublicId: '',
+    poolKey: '',
+    applicationPublicId: '',
+    policyOrderReference: '',
+    evidenceReference: '',
+    studentConsentRecorded: true,
+  });
+  const [quotaVerifyChecks, setQuotaVerifyChecks] = React.useState({
+    detailsVerified: false,
+    originalsVerified: false,
+  });
+
+  // Quota proposal verification & approval modal state (University / Section)
+  const [reviewingQuota, setReviewingQuota] = React.useState<QuotaProposalItem | null>(null);
+  const [reviewVerifyChecks, setReviewVerifyChecks] = React.useState({
+    identityAndAcademicVerified: false,
+    quotaAndDocumentsVerified: false,
+  });
+  const [reviewDecisionRemarks, setReviewDecisionRemarks] = React.useState('');
 
   // Spot admissions search & filter state
   const [spotSearch, setSpotSearch] = React.useState('');
@@ -108,16 +136,22 @@ export function CollegeOperationsWorkspacePage() {
     collegePublicId: '',
     title: '',
     approvalOrderReference: '',
-    allowedPoolCodes: 'OPEN,SEBC,SC,ST',
+    allowedPoolCodes: 'OPEN_MERIT,OPEN,SEBC,SC,ST',
     startsAt: new Date().toISOString().slice(0, 16),
     endsAt: new Date(Date.now() + 24 * 3600_000).toISOString().slice(0, 16),
   });
   const [activeSpotSession, setActiveSpotSession] = React.useState<SpotSessionItem | null>(null);
+  const [spotCandidateSearch, setSpotCandidateSearch] = React.useState('');
+  const [spotVerifyChecks, setSpotVerifyChecks] = React.useState({
+    detailsVerified: false,
+    originalsVerified: false,
+  });
   const [spotAllocForm, setSpotAllocForm] = React.useState({
     courseOfferingPublicId: '',
     applicationPublicId: '',
-    poolCode: 'OPEN',
-    categoryCode: 'OPEN',
+    poolCode: '',
+    categoryCode: '',
+    seatType: 'REGULAR',
     remarks: '',
   });
 
@@ -196,13 +230,190 @@ export function CollegeOperationsWorkspacePage() {
   const vacanciesQuery = useQuery({
     queryKey: ['college-ops', 'vacancies', collegeParam],
     queryFn: () => collegeOperationsApi.getVacancies(collegeParam),
-    enabled: tab === 'vacancies' || tab === 'spot' || tab === 'students',
+    enabled: tab === 'vacancies' || tab === 'spot' || tab === 'students' || proposeQuotaOpen,
   });
 
-  const quotaAdmissionsQuery = useQuery({
-    queryKey: ['college-ops', 'quota-admissions', collegeParam],
-    queryFn: () => collegeOperationsApi.getQuotaAdmissions(collegeParam),
+  const quotaProposalsQuery = useQuery({
+    queryKey: ['college-ops', 'quota-proposals', collegeParam],
+    queryFn: () => postAllotmentApi.listQuotaProposals(collegeParam),
     enabled: tab === 'quotas',
+  });
+
+  const activeSpecialRoutesQuery = useQuery({
+    queryKey: ['college-ops', 'active-special-routes'],
+    queryFn: postAllotmentApi.listActiveSpecialRoutes,
+    enabled: tab === 'quotas' || proposeQuotaOpen,
+  });
+
+  const quotaCandidatesQuery = useQuery({
+    queryKey: [
+      'college-ops',
+      'quota-candidates',
+      quotaProposalForm.courseOfferingPublicId,
+      quotaCandidateSearch,
+    ],
+    queryFn: () =>
+      postAllotmentApi.searchQuotaCandidates({
+        courseOfferingPublicId: quotaProposalForm.courseOfferingPublicId,
+        search: quotaCandidateSearch,
+      }),
+    enabled:
+      proposeQuotaOpen &&
+      canProposeQuota &&
+      Boolean(quotaProposalForm.courseOfferingPublicId),
+  });
+
+  const quotaDossierQuery = useQuery({
+    queryKey: ['college-ops', 'quota-dossier', quotaProposalForm.applicationPublicId],
+    queryFn: () =>
+      postAllotmentApi.getQuotaCandidateDossier(quotaProposalForm.applicationPublicId),
+    enabled: proposeQuotaOpen && Boolean(quotaProposalForm.applicationPublicId),
+  });
+
+  const reviewQuotaDossierQuery = useQuery({
+    queryKey: ['college-ops', 'review-quota-dossier', reviewingQuota?.applicationPublicId],
+    queryFn: () =>
+      postAllotmentApi.getQuotaCandidateDossier(reviewingQuota!.applicationPublicId!),
+    enabled: Boolean(reviewingQuota?.applicationPublicId),
+  });
+
+  const decideQuotaProposalMutation = useMutation({
+    mutationFn: ({
+      proposalPublicId,
+      action,
+      remarks,
+    }: {
+      proposalPublicId: string;
+      action: 'APPROVE' | 'REJECT';
+      remarks: string;
+    }) => postAllotmentApi.decideQuotaProposal(proposalPublicId, { action, remarks }),
+    onSuccess: (_, vars) => {
+      toast.success(
+        vars.action === 'APPROVE'
+          ? 'Quota admission verified and approved successfully.'
+          : 'Quota proposal rejected.',
+      );
+      setReviewingQuota(null);
+      setReviewDecisionRemarks('');
+      setReviewVerifyChecks({
+        identityAndAcademicVerified: false,
+        quotaAndDocumentsVerified: false,
+      });
+      queryClient.invalidateQueries({ queryKey: ['college-ops', 'quota-proposals'] });
+      queryClient.invalidateQueries({ queryKey: ['college-ops', 'vacancies'] });
+      queryClient.invalidateQueries({ queryKey: ['college-ops', 'students'] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
+  });
+
+  const selectedQuotaCourseVacancy = (vacanciesQuery.data || []).find(
+    (v) => v.courseOfferingPublicId === quotaProposalForm.courseOfferingPublicId,
+  );
+  const availableCollegeQuotaOptions = React.useMemo(() => {
+    const matrixPools = selectedQuotaCourseVacancy?.pools || [];
+    const activeRoutes = activeSpecialRoutesQuery.data || [];
+    const existingProposals = quotaProposalsQuery.data || [];
+    const courseName = selectedQuotaCourseVacancy?.programmeName || '';
+
+    const expandQuotaAliases = (code: string): string[] => {
+      const c = code.trim().toUpperCase();
+      if (c === 'SPORTS' || c === 'ADD_SPORTS') return ['SPORTS', 'ADD_SPORTS'];
+      if (c === 'COMMUNITY' || c === 'COMMUNITY_MINORITY') {
+        return ['COMMUNITY', 'COMMUNITY_MINORITY'];
+      }
+      if (c === 'MANAGEMENT') return ['MANAGEMENT'];
+      if (c === 'DISABILITY' || c === 'PWBD' || c === 'ADD_PWBD') {
+        return ['DISABILITY', 'PWBD', 'ADD_PWBD'];
+      }
+      if (c === 'ISLAND_REMOTE' || c === 'ISLAND_NOMINEE' || c === 'ADD_ISLAND') {
+        return ['ISLAND_REMOTE', 'ISLAND_NOMINEE', 'ADD_ISLAND'];
+      }
+      if (c === 'EWS' || c === 'ADD_EWS') return ['EWS', 'ADD_EWS'];
+      if (c === 'TRANSGENDER' || c === 'ADD_TRANSGENDER') {
+        return ['TRANSGENDER', 'ADD_TRANSGENDER'];
+      }
+      return [c];
+    };
+
+    return activeRoutes
+      .map((route) => {
+        const poolCode = (route.seatPoolCode || route.routeCategory).toUpperCase();
+        const categoryCode = route.routeCategory.toUpperCase();
+        const routeAliases = new Set([
+          ...expandQuotaAliases(poolCode),
+          ...expandQuotaAliases(categoryCode),
+        ]);
+        const matched = matrixPools.find((p) => {
+          const pPool = p.poolCode.toUpperCase();
+          const pCat = p.categoryCode.toUpperCase();
+          return routeAliases.has(pPool) || routeAliases.has(pCat);
+        });
+
+        // Strict Seat Matrix enforcement for ALL quotas (Sports, Management, Community, etc.)
+        if (!matched || matched.approvedSeats <= 0) {
+          return null;
+        }
+
+        const usedInCourse = existingProposals.filter(
+          (qp) =>
+            qp.programmeName === courseName &&
+            qp.poolCode.toUpperCase() === matched.poolCode.toUpperCase() &&
+            ['SUBMITTED', 'APPROVED'].includes(qp.status),
+        ).length;
+
+        const maxSeats = matched.approvedSeats;
+        const remainingSeats = Math.max(0, matched.vacancy - usedInCourse);
+
+        return {
+          poolCode: matched.poolCode,
+          categoryCode: matched.categoryCode,
+          seatType: matched.seatType,
+          policyOrderReference: route.policyOrderReference,
+          routeCode: route.routeCode,
+          remainingSeats,
+          maxSeats,
+          label: `${route.routeCategory} — ${route.routeName} (${route.routeCode}) · Remaining: ${remainingSeats} / ${maxSeats}`,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+  }, [selectedQuotaCourseVacancy, activeSpecialRoutesQuery.data, quotaProposalsQuery.data]);
+
+  const createQuotaProposalMutation = useMutation({
+    mutationFn: () => {
+      const selected = availableCollegeQuotaOptions.find(
+        (p) => `${p.poolCode}|${p.categoryCode}|${p.seatType}` === quotaProposalForm.poolKey,
+      );
+      if (!selected) {
+        throw new Error('Select a valid quota category (Sports, Management, Community, etc.).');
+      }
+      return postAllotmentApi.createQuotaProposal({
+        courseOfferingPublicId: quotaProposalForm.courseOfferingPublicId,
+        applicationPublicId: quotaProposalForm.applicationPublicId,
+        poolCode: selected.poolCode,
+        categoryCode: selected.categoryCode,
+        seatType: selected.seatType,
+        policyOrderReference: quotaProposalForm.policyOrderReference.trim(),
+        studentConsentRecorded: quotaProposalForm.studentConsentRecorded,
+        evidenceReference: quotaProposalForm.evidenceReference.trim() || undefined,
+      });
+    },
+    onSuccess: () => {
+      toast.success(
+        'Quota admission submitted! It is now visible below and queued for University Section approval.',
+      );
+      setProposeQuotaOpen(false);
+      setQuotaProposalForm({
+        courseOfferingPublicId: '',
+        poolKey: '',
+        applicationPublicId: '',
+        policyOrderReference: '',
+        evidenceReference: '',
+        studentConsentRecorded: true,
+      });
+      setQuotaCandidateSearch('');
+      queryClient.invalidateQueries({ queryKey: ['college-ops', 'quota-proposals'] });
+    },
+    onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
   const transfersQuery = useQuery({
@@ -239,12 +450,31 @@ export function CollegeOperationsWorkspacePage() {
       'spot-candidates',
       activeSpotSession?.publicId,
       spotAllocForm.courseOfferingPublicId,
+      spotCandidateSearch,
     ],
     queryFn: () =>
       collegeOperationsApi.getSpotCandidates(activeSpotSession!.publicId, {
         courseOfferingPublicId: spotAllocForm.courseOfferingPublicId || undefined,
+        search: spotCandidateSearch.trim() || undefined,
       }),
     enabled: Boolean(activeSpotSession?.publicId),
+  });
+
+  const spotDossierQuery = useQuery({
+    queryKey: [
+      'college-ops',
+      'spot-candidate-dossier',
+      activeSpotSession?.publicId,
+      spotAllocForm.applicationPublicId,
+    ],
+    queryFn: () =>
+      collegeOperationsApi.getSpotCandidateDossier(
+        activeSpotSession!.publicId,
+        spotAllocForm.applicationPublicId,
+      ),
+    enabled: Boolean(
+      activeSpotSession?.publicId && spotAllocForm.applicationPublicId,
+    ),
   });
 
   const conversationsQuery = useQuery({
@@ -319,6 +549,7 @@ export function CollegeOperationsWorkspacePage() {
         applicationPublicId: spotAllocForm.applicationPublicId,
         poolCode: spotAllocForm.poolCode,
         categoryCode: spotAllocForm.categoryCode || spotAllocForm.poolCode,
+        seatType: spotAllocForm.seatType || 'REGULAR',
         remarks: spotAllocForm.remarks || undefined,
       }),
     onSuccess: () => {
@@ -1078,62 +1309,116 @@ export function CollegeOperationsWorkspacePage() {
         );
       })()}
 
-      {/* TAB 3B: QUOTA-BASED ADMISSIONS (READ-ONLY FROM LEVEL 6 MATRIX) */}
+      {/* TAB 3B: QUOTA-BASED ADMISSIONS (ADMITTED / PROPOSED QUOTA STUDENTS ONLY) */}
       {tab === 'quotas' && (() => {
-        const allQuotas = quotaAdmissionsQuery.data || [];
+        const allQuotaStudents = quotaProposalsQuery.data || [];
         const quotaCourses = Array.from(
-          new Map(
-            allQuotas.map((item) => [
-              item.courseOfferingPublicId,
-              {
-                key: item.courseOfferingPublicId,
-                label: `${item.programmeName} (${item.programmeCode})`,
-              },
-            ]),
-          ).values(),
-        ).sort((a, b) => a.label.localeCompare(b.label));
+          new Set(allQuotaStudents.map((item) => item.programmeName).filter(Boolean)),
+        ).sort();
+        const quotaTypes = Array.from(
+          new Set(allQuotaStudents.map((item) => item.poolCode).filter(Boolean)),
+        ).sort();
 
         const q = quotaSearch.trim().toLowerCase();
-        const filteredQuotas = allQuotas.filter((item) => {
-          if (quotaCourseFilter !== 'ALL' && item.courseOfferingPublicId !== quotaCourseFilter) {
+        const filteredQuotaStudents = allQuotaStudents.filter((item) => {
+          if (quotaCourseFilter !== 'ALL' && item.programmeName !== quotaCourseFilter) {
             return false;
           }
-          if (quotaSeatTypeFilter !== 'ALL' && item.seatType !== quotaSeatTypeFilter) return false;
-          if (quotaVacancyFilter === 'AVAILABLE' && item.vacancy <= 0) return false;
-          if (quotaVacancyFilter === 'FULL' && item.vacancy > 0) return false;
+          if (
+            quotaSeatTypeFilter !== 'ALL' &&
+            item.poolCode.toUpperCase() !== quotaSeatTypeFilter
+          ) {
+            return false;
+          }
+          if (quotaVacancyFilter === 'AVAILABLE' && item.status !== 'APPROVED') return false;
+          if (quotaVacancyFilter === 'FULL' && item.status !== 'SUBMITTED') return false;
           if (!q) return true;
           return (
+            item.studentName.toLowerCase().includes(q) ||
+            item.applicationNumber.toLowerCase().includes(q) ||
             item.programmeName.toLowerCase().includes(q) ||
-            item.programmeCode.toLowerCase().includes(q) ||
-            item.poolName.toLowerCase().includes(q) ||
-            item.categoryCode.toLowerCase().includes(q)
+            item.poolCode.toLowerCase().includes(q) ||
+            item.proposalReference.toLowerCase().includes(q) ||
+            (item.policyOrderReference || '').toLowerCase().includes(q)
           );
         });
 
+        const activeRoutes = activeSpecialRoutesQuery.data || [];
+
         return (
           <div className="space-y-4">
+            {/* Active University Special Routes Banner (Controlled by Super Admin) */}
+            {activeSpecialRoutesQuery.isLoading ? (
+              <Skeleton className="h-14 w-full" />
+            ) : activeRoutes.length === 0 ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                <p className="font-bold">
+                  No Special Quota Routes (Sports / Community / Management) are Currently ACTIVE
+                </p>
+                <p className="mt-0.5 text-amber-900">
+                  Quota-based admission is controlled by Super Admin in{' '}
+                  <strong>Section Administration → Special Routes</strong>. Once Super Admin activates a route (e.g., Sports or Community), it will automatically appear here for your college.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-emerald-950">
+                    Active University Quota Routes:
+                  </span>
+                  {activeRoutes.map((r) => (
+                    <Badge key={r.publicId} variant="success">
+                      {r.routeCategory} · {r.routeName} ({r.routeCode})
+                    </Badge>
+                  ))}
+                </div>
+                <span className="text-[11px] text-emerald-800">
+                  Enabled by Super Admin (Special Routes)
+                </span>
+              </div>
+            )}
+
             <Card className="border-slate-200/90 bg-white shadow-sm">
               <CardContent className="space-y-3 p-4">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-teal-600" />
-                  <input
-                    type="search"
-                    value={quotaSearch}
-                    onChange={(e) => setQuotaSearch(e.target.value)}
-                    placeholder="Quick search by Programme Name, Code, Quota Pool, or Category..."
-                    className="h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-all focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/15"
-                  />
-                  {quotaSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setQuotaSearch('')}
-                      aria-label="Clear search"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-teal-600" />
+                    <input
+                      type="search"
+                      value={quotaSearch}
+                      onChange={(e) => setQuotaSearch(e.target.value)}
+                      placeholder="Quick search by Student Name, Application #, Course, Quota (Sports/Management/Community), or Order Ref..."
+                      className="h-11 w-full rounded-xl border-2 border-slate-200 bg-slate-50/70 pl-10 pr-10 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition-all focus:border-teal-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-teal-500/15"
+                    />
+                    {quotaSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setQuotaSearch('')}
+                        aria-label="Clear search"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-xs font-semibold text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                  {!isUniversitySide && canProposeQuota && (
+                    <Button
+                      size="sm"
+                      className="h-11 rounded-xl px-4"
+                      disabled={activeRoutes.length === 0}
+                      title={
+                        activeRoutes.length === 0
+                          ? 'No active Special Quota Route enabled by Super Admin'
+                          : undefined
+                      }
+                      onClick={() => setProposeQuotaOpen(true)}
                     >
-                      ✕
-                    </button>
+                      <Plus className="h-4 w-4" />
+                      Propose Quota Student
+                    </Button>
                   )}
                 </div>
+
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                   <select
                     aria-label="Filter by Course"
@@ -1142,45 +1427,49 @@ export function CollegeOperationsWorkspacePage() {
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/15"
                   >
                     <option value="ALL">All Courses ({quotaCourses.length})</option>
-                    {quotaCourses.map((c) => (
-                      <option key={c.key} value={c.key}>
-                        {c.label}
+                    {quotaCourses.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
                       </option>
                     ))}
                   </select>
                   <select
-                    aria-label="Filter by Seat Type"
+                    aria-label="Filter by Quota Type"
                     value={quotaSeatTypeFilter}
-                    onChange={(e) =>
-                      setQuotaSeatTypeFilter(e.target.value as 'ALL' | 'REGULAR' | 'ADDITIONAL')
-                    }
+                    onChange={(e) => setQuotaSeatTypeFilter(e.target.value as any)}
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/15"
                   >
-                    <option value="ALL">All Seat Types</option>
-                    <option value="REGULAR">Regular Seats</option>
-                    <option value="ADDITIONAL">Additional Seats</option>
+                    <option value="ALL">All Quotas (Sports / Management / Community / Special)</option>
+                    {Array.from(
+                      new Set(['SPORTS', 'MANAGEMENT', 'COMMUNITY', 'SPECIAL', ...quotaTypes]),
+                    ).map((qt) => (
+                      <option key={qt} value={qt}>
+                        {qt}
+                      </option>
+                    ))}
                   </select>
                   <select
-                    aria-label="Filter by Vacancy"
+                    aria-label="Filter by Approval Status"
                     value={quotaVacancyFilter}
                     onChange={(e) =>
                       setQuotaVacancyFilter(e.target.value as 'ALL' | 'AVAILABLE' | 'FULL')
                     }
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 transition-colors focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/15"
                   >
-                    <option value="ALL">All Vacancies</option>
-                    <option value="AVAILABLE">Has Live Vacancy</option>
-                    <option value="FULL">Filled (0 Vacancy)</option>
+                    <option value="ALL">All Statuses</option>
+                    <option value="AVAILABLE">Approved / Admitted</option>
+                    <option value="FULL">Submitted (Pending Approval)</option>
                   </select>
                 </div>
+
                 {(quotaSearch ||
                   quotaCourseFilter !== 'ALL' ||
                   quotaSeatTypeFilter !== 'ALL' ||
                   quotaVacancyFilter !== 'ALL') && (
                   <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs">
                     <span className="text-slate-600">
-                      Showing <strong className="text-slate-900">{filteredQuotas.length}</strong> of{' '}
-                      <strong>{allQuotas.length}</strong> quota pools
+                      Showing <strong className="text-slate-900">{filteredQuotaStudents.length}</strong> of{' '}
+                      <strong>{allQuotaStudents.length}</strong> quota students
                     </span>
                     <button
                       type="button"
@@ -1202,75 +1491,743 @@ export function CollegeOperationsWorkspacePage() {
             <Card className="overflow-hidden border-slate-200/80 bg-white shadow-xs">
               <CardHeader className="border-b border-border bg-slate-50/60">
                 <CardTitle className="text-base">
-                  Quota-Based Admissions ({filteredQuotas.length} Quota Pools)
+                  Quota-Based Admitted &amp; Proposed Students ({filteredQuotaStudents.length})
                 </CardTitle>
                 <p className="text-xs text-foreground-muted">
-                  Read-only view derived from Level 6 approved reservation matrix and official central/spot allotments.
+                  Students admitted or proposed under Sports, Management, Community, Cultural, PwD, and Special Quotas.
                 </p>
               </CardHeader>
-            <CardContent className="p-0">
-              {quotaAdmissionsQuery.isLoading ? (
-                <div className="p-6">
-                  <Skeleton className="h-48 w-full" />
-                </div>
-              ) : filteredQuotas.length === 0 ? (
-                <p className="p-6 text-sm text-foreground-muted">
-                  No quota admission records match your search or filter.
-                </p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-y border-border bg-slate-50 font-semibold uppercase text-foreground-muted">
-                      <tr>
-                        <th className="px-4 py-2">Programme</th>
-                        <th className="px-4 py-2">Quota / Category</th>
-                        <th className="px-4 py-2">Seat Type</th>
-                        <th className="px-4 py-2">Approved</th>
-                        <th className="px-4 py-2">Central</th>
-                        <th className="px-4 py-2">Spot</th>
-                        <th className="px-4 py-2">Temp / Perm</th>
-                        <th className="px-4 py-2">Total Filled</th>
-                        <th className="px-4 py-2">Vacancy</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {filteredQuotas.map((item, idx) => (
-                        <tr
-                          key={`${item.courseOfferingPublicId}-${item.poolCode}-${item.categoryCode}-${idx}`}
-                          className="hover:bg-slate-50/70"
-                        >
-                          <td className="px-4 py-2 font-medium">
-                            {item.programmeName}{' '}
-                            <span className="font-mono text-foreground-muted">
-                              ({item.programmeCode})
-                            </span>
-                          </td>
-                          <td className="px-4 py-2 font-medium">
-                            {item.poolName} ({item.categoryCode})
-                          </td>
-                          <td className="px-4 py-2">
-                            <Badge variant={item.seatType === 'ADDITIONAL' ? 'accent' : 'default'}>
-                              {item.seatType}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-2 tabular-nums">{item.approvedQuotaSeats}</td>
-                          <td className="px-4 py-2 tabular-nums">{item.centralAllotmentFilled}</td>
-                          <td className="px-4 py-2 tabular-nums">{item.spotAdmissionFilled}</td>
-                          <td className="px-4 py-2 tabular-nums">
-                            {item.temporaryJoined} / {item.permanentJoined}
-                          </td>
-                          <td className="px-4 py-2 tabular-nums">{item.totalFilled}</td>
-                          <td className="px-4 py-2 font-semibold tabular-nums text-primary">
-                            {item.vacancy}
-                          </td>
+              <CardContent className="p-0">
+                {quotaProposalsQuery.isLoading ? (
+                  <div className="p-6">
+                    <Skeleton className="h-48 w-full" />
+                  </div>
+                ) : filteredQuotaStudents.length === 0 ? (
+                  <p className="p-6 text-sm text-foreground-muted">
+                    No quota-based students found yet. Click <strong>Propose Sports / Management / Community Student</strong> above to submit a quota student.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-y border-border bg-slate-50 font-semibold uppercase text-foreground-muted">
+                        <tr>
+                          <th className="px-4 py-2.5">Proposal Ref</th>
+                          <th className="px-4 py-2.5">Student &amp; Application</th>
+                          <th className="px-4 py-2.5">Programme</th>
+                          <th className="px-4 py-2.5">Quota Category</th>
+                          <th className="px-4 py-2.5">Order / Evidence Ref</th>
+                          <th className="px-4 py-2.5">Status</th>
+                          <th className="px-4 py-2.5">Submitted At</th>
+                          {isUniversitySide && canDecideQuota && (
+                            <th className="px-4 py-2.5 text-right">Actions</th>
+                          )}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {filteredQuotaStudents.map((item) => (
+                          <tr key={item.publicId} className="hover:bg-slate-50/70">
+                            <td className="px-4 py-2.5 font-mono font-semibold text-primary">
+                              {item.proposalReference}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <p className="font-semibold text-slate-900">{item.studentName}</p>
+                              <p className="font-mono text-[11px] text-slate-500">
+                                {item.applicationNumber}
+                              </p>
+                            </td>
+                            <td className="px-4 py-2.5 font-medium text-slate-800">
+                              {item.programmeName}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <Badge variant="accent">{item.poolCode}</Badge>
+                            </td>
+                            <td className="px-4 py-2.5 text-slate-600">
+                              <p className="font-medium">{item.policyOrderReference}</p>
+                              {item.decisionRemarks && (
+                                <p className="text-[11px] text-slate-500">{item.decisionRemarks}</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <Badge
+                                variant={
+                                  item.status === 'APPROVED'
+                                    ? 'success'
+                                    : item.status === 'REJECTED'
+                                      ? 'danger'
+                                      : 'warning'
+                                }
+                              >
+                                {item.status === 'APPROVED' ? 'ADMITTED (APPROVED)' : item.status}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-2.5 tabular-nums text-slate-500">
+                              {item.submittedAt
+                                ? new Date(item.submittedAt).toLocaleDateString()
+                                : '—'}
+                            </td>
+                            {isUniversitySide && canDecideQuota && (
+                              <td className="px-4 py-2.5 text-right">
+                                {item.status === 'SUBMITTED' ? (
+                                  <Button
+                                    size="sm"
+                                    variant="accent"
+                                    onClick={() => {
+                                      setReviewingQuota(item);
+                                      setReviewVerifyChecks({
+                                        identityAndAcademicVerified: false,
+                                        quotaAndDocumentsVerified: false,
+                                      });
+                                      setReviewDecisionRemarks(
+                                        'Verified student details, eligibility, and quota documents. Approved.',
+                                      );
+                                    }}
+                                  >
+                                    Verify &amp; Approve
+                                  </Button>
+                                ) : (
+                                  <span className="text-[11px] font-medium text-slate-400">
+                                    {item.decidedAt
+                                      ? `Decided ${new Date(item.decidedAt).toLocaleDateString()}`
+                                      : 'Decided'}
+                                  </span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* VERIFY & APPROVE QUOTA PROPOSAL MODAL */}
+            <Modal
+              open={Boolean(reviewingQuota)}
+              onClose={() => setReviewingQuota(null)}
+              title={`Verify & Approve Quota Proposal — ${reviewingQuota?.proposalReference ?? ''}`}
+              description="Review the student's dossier and quota claim details, complete the verification checklist, and approve or reject the quota admission."
+              maxWidthClass="max-w-3xl"
+            >
+              {reviewingQuota && (
+                <div className="space-y-4">
+                  {/* Proposal Summary */}
+                  <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-xs sm:grid-cols-2">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        Student &amp; Application
+                      </p>
+                      <p className="mt-0.5 font-bold text-slate-900">
+                        {reviewingQuota.studentName}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-600">
+                        {reviewingQuota.applicationNumber}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        College &amp; Programme
+                      </p>
+                      <p className="mt-0.5 font-bold text-slate-900">
+                        {reviewingQuota.programmeName}
+                      </p>
+                      <p className="text-[11px] text-slate-600">{reviewingQuota.collegeName}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        Quota Pool / Category
+                      </p>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <Badge variant="accent">{reviewingQuota.poolCode}</Badge>
+                        <Badge variant="muted">{reviewingQuota.seatType}</Badge>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        Policy Order / Consent
+                      </p>
+                      <p className="mt-0.5 font-semibold text-slate-800">
+                        {reviewingQuota.policyOrderReference}
+                      </p>
+                      <p className="text-[11px] text-emerald-700">
+                        Student Consent: {reviewingQuota.studentConsentRecorded ? 'Recorded' : 'Not Recorded'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Student Verification Dossier */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Student Verification Dossier
+                    </p>
+                    {reviewQuotaDossierQuery.isLoading ? (
+                      <Skeleton className="h-24 w-full" />
+                    ) : reviewQuotaDossierQuery.data ? (
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          <div>
+                            <span className="text-slate-500">DOB:</span>{' '}
+                            <strong className="text-slate-800">
+                              {reviewQuotaDossierQuery.data.student.dateOfBirth || '—'}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-500">Gender:</span>{' '}
+                            <strong className="text-slate-800">
+                              {reviewQuotaDossierQuery.data.student.gender || '—'}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-500">Mobile:</span>{' '}
+                            <strong className="text-slate-800">
+                              {reviewQuotaDossierQuery.data.student.mobile || '—'}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="text-slate-500">Guardian:</span>{' '}
+                            <strong className="text-slate-800">
+                              {reviewQuotaDossierQuery.data.student.guardianName || '—'}
+                            </strong>
+                          </div>
+                          {reviewQuotaDossierQuery.data.academic && (
+                            <>
+                              <div>
+                                <span className="text-slate-500">Board / Stream:</span>{' '}
+                                <strong className="text-slate-800">
+                                  {reviewQuotaDossierQuery.data.academic.boardName} ·{' '}
+                                  {reviewQuotaDossierQuery.data.academic.streamName}
+                                </strong>
+                              </div>
+                              <div>
+                                <span className="text-slate-500">Marks:</span>{' '}
+                                <strong className="text-slate-800">
+                                  {reviewQuotaDossierQuery.data.academic.totalObtainedMarks ?? '—'} /{' '}
+                                  {reviewQuotaDossierQuery.data.academic.totalMaximumMarks ?? '—'} (
+                                  {reviewQuotaDossierQuery.data.academic.passingYear})
+                                </strong>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {reviewQuotaDossierQuery.data.claims.length > 0 && (
+                          <div>
+                            <p className="mb-1 font-semibold text-slate-700">
+                              Reservation / Quota Claims ({reviewQuotaDossierQuery.data.claims.length})
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {reviewQuotaDossierQuery.data.claims.map((cl) => (
+                                <Badge key={cl.publicId} variant="muted">
+                                  {cl.claimType}: {cl.claimCode}
+                                  {cl.certificateNumber ? ` (${cl.certificateNumber})` : ''}
+                                </Badge>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {reviewQuotaDossierQuery.data.documents.length > 0 && (
+                          <div>
+                            <p className="mb-1 font-semibold text-slate-700">
+                              Uploaded Documents ({reviewQuotaDossierQuery.data.documents.length})
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {reviewQuotaDossierQuery.data.documents.map((doc) => (
+                                <span
+                                  key={doc.publicId}
+                                  className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                                >
+                                  {doc.documentCode} — {doc.originalFileName}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-slate-500">
+                        Dossier details unavailable for this application.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Mandatory Verification Checklist before Approval */}
+                  <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 text-xs">
+                    <p className="font-bold text-teal-950">
+                      Verification Checklist (Required to Enable Approval)
+                    </p>
+                    <label className="flex cursor-pointer items-start gap-2 text-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={reviewVerifyChecks.identityAndAcademicVerified}
+                        onChange={(e) =>
+                          setReviewVerifyChecks((prev) => ({
+                            ...prev,
+                            identityAndAcademicVerified: e.target.checked,
+                          }))
+                        }
+                        className="mt-0.5 rounded border-slate-300 text-accent focus:ring-accent"
+                      />
+                      <span>
+                        I have verified the student&apos;s identity, academic eligibility, and qualifying marks.
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2 text-slate-800">
+                      <input
+                        type="checkbox"
+                        checked={reviewVerifyChecks.quotaAndDocumentsVerified}
+                        onChange={(e) =>
+                          setReviewVerifyChecks((prev) => ({
+                            ...prev,
+                            quotaAndDocumentsVerified: e.target.checked,
+                          }))
+                        }
+                        className="mt-0.5 rounded border-slate-300 text-accent focus:ring-accent"
+                      />
+                      <span>
+                        I have verified the quota category ({reviewingQuota.poolCode}), policy order reference, and supporting certificates.
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Decision Remarks */}
+                  <Input
+                    label="Verification / Decision Remarks *"
+                    placeholder="Enter verification notes or rejection reason..."
+                    value={reviewDecisionRemarks}
+                    onChange={(e) => setReviewDecisionRemarks(e.target.value)}
+                  />
+
+                  {/* Action Footer */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                    <Button
+                      variant="danger"
+                      loading={decideQuotaProposalMutation.isPending}
+                      disabled={!reviewDecisionRemarks.trim()}
+                      onClick={() =>
+                        decideQuotaProposalMutation.mutate({
+                          proposalPublicId: reviewingQuota.publicId,
+                          action: 'REJECT',
+                          remarks: reviewDecisionRemarks.trim(),
+                        })
+                      }
+                    >
+                      Reject Proposal
+                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button variant="secondary" onClick={() => setReviewingQuota(null)}>
+                        Cancel
+                      </Button>
+                      <Button
+                        loading={decideQuotaProposalMutation.isPending}
+                        disabled={
+                          !reviewVerifyChecks.identityAndAcademicVerified ||
+                          !reviewVerifyChecks.quotaAndDocumentsVerified ||
+                          !reviewDecisionRemarks.trim()
+                        }
+                        title={
+                          !reviewVerifyChecks.identityAndAcademicVerified ||
+                          !reviewVerifyChecks.quotaAndDocumentsVerified
+                            ? 'Complete both verification checkboxes to enable approval'
+                            : undefined
+                        }
+                        onClick={() =>
+                          decideQuotaProposalMutation.mutate({
+                            proposalPublicId: reviewingQuota.publicId,
+                            action: 'APPROVE',
+                            remarks: reviewDecisionRemarks.trim(),
+                          })
+                        }
+                      >
+                        Approve Quota Admission
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               )}
-            </CardContent>
-            </Card>
+            </Modal>
+
+            <Modal
+              open={proposeQuotaOpen}
+              onClose={() => setProposeQuotaOpen(false)}
+              title="Quota-Based Admission & Pre-Admission Verification"
+              description="Step 1: Search & select an eligible candidate. Step 2: Verify student details, marks & original documents. Step 3: Select Quota Category (Sports / Management / Community / Special) and submit."
+              maxWidthClass="max-w-4xl"
+            >
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!quotaVerifyChecks.detailsVerified || !quotaVerifyChecks.originalsVerified) {
+                    toast.error(
+                      'Please verify student details and original quota documents before submitting.',
+                    );
+                    return;
+                  }
+                  createQuotaProposalMutation.mutate();
+                }}
+                className="space-y-4"
+              >
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                  {/* LEFT: COURSE + CANDIDATE SEARCH & CLICKABLE LIST */}
+                  <div className="space-y-3 lg:col-span-5">
+                    <Select
+                      label="1. Course Offering"
+                      value={quotaProposalForm.courseOfferingPublicId}
+                      onChange={(e) => {
+                        setQuotaVerifyChecks({ detailsVerified: false, originalsVerified: false });
+                        setQuotaProposalForm({
+                          ...quotaProposalForm,
+                          courseOfferingPublicId: e.target.value,
+                          applicationPublicId: '',
+                          poolKey: '',
+                        });
+                      }}
+                      required
+                    >
+                      <option value="">Select offering...</option>
+                      {(vacanciesQuery.data || []).map((v) => (
+                        <option key={v.courseOfferingPublicId} value={v.courseOfferingPublicId}>
+                          {v.programmeName} ({v.programmeCode})
+                        </option>
+                      ))}
+                    </Select>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-foreground">
+                        2. Search Eligible Student (Name or Application No.)
+                      </label>
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-muted" />
+                        <input
+                          type="search"
+                          value={quotaCandidateSearch}
+                          onChange={(e) => setQuotaCandidateSearch(e.target.value)}
+                          placeholder="Type name or KU-2026-S..."
+                          className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm focus:border-primary focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="max-h-72 overflow-y-auto rounded-md border border-border divide-y divide-border">
+                      {!quotaProposalForm.courseOfferingPublicId ? (
+                        <p className="p-3 text-xs text-foreground-muted">
+                          Select a Course Offering above to view eligible students who applied for that course.
+                        </p>
+                      ) : quotaCandidatesQuery.isLoading ? (
+                        <div className="p-3">
+                          <Skeleton className="h-24 w-full" />
+                        </div>
+                      ) : (quotaCandidatesQuery.data || []).length === 0 ? (
+                        <p className="p-3 text-xs text-foreground-muted">
+                          No eligible unjoined candidates found for this course.
+                        </p>
+                      ) : (
+                        (quotaCandidatesQuery.data || []).map((c) => {
+                          const isSelected =
+                            quotaProposalForm.applicationPublicId === c.applicationPublicId;
+                          return (
+                            <button
+                              key={c.applicationPublicId}
+                              type="button"
+                              onClick={() => {
+                                setQuotaVerifyChecks({
+                                  detailsVerified: false,
+                                  originalsVerified: false,
+                                });
+                                setQuotaProposalForm({
+                                  ...quotaProposalForm,
+                                  applicationPublicId: c.applicationPublicId,
+                                });
+                              }}
+                              className={`w-full px-3 py-2.5 text-left transition-colors ${
+                                isSelected
+                                  ? 'bg-primary/10 border-l-2 border-l-primary'
+                                  : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate text-xs font-semibold text-foreground">
+                                  #{c.rankPosition} · {c.studentName}
+                                </span>
+                                <Badge variant="default" className="text-[10px]">
+                                  {c.categoryClaimCode || 'GEN'}
+                                </Badge>
+                              </div>
+                              <p className="mt-0.5 font-mono text-[11px] text-foreground-muted">
+                                {c.applicationNumber} · Index {c.finalScore}
+                              </p>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+
+                  {/* RIGHT: STUDENT DOSSIER, PRE-ADMISSION VERIFICATION & QUOTA CATEGORY */}
+                  <div className="space-y-3 lg:col-span-7">
+                    {!quotaProposalForm.applicationPublicId ? (
+                      <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-md border border-dashed border-border bg-slate-50/50 p-6 text-center">
+                        <ShieldCheck className="mb-2 h-8 w-8 text-foreground-muted" />
+                        <p className="text-sm font-medium text-foreground">
+                          Select a Student to Inspect Details &amp; Documents
+                        </p>
+                        <p className="mt-1 max-w-sm text-xs text-foreground-muted">
+                          Search and click a candidate on the left to verify their profile, marks,
+                          claims, and uploaded documents before submitting a Sports / Management /
+                          Community / Special quota admission.
+                        </p>
+                      </div>
+                    ) : quotaDossierQuery.isLoading ? (
+                      <Skeleton className="h-64 w-full" />
+                    ) : quotaDossierQuery.data ? (
+                      <div className="space-y-3">
+                        {/* Personal & Contact Summary */}
+                        <div className="space-y-2 rounded-md border border-border bg-slate-50/60 p-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">
+                                {quotaDossierQuery.data.student.fullName}
+                              </p>
+                              <p className="font-mono text-xs text-foreground-muted">
+                                {quotaDossierQuery.data.student.applicationNumber} · DOB:{' '}
+                                {quotaDossierQuery.data.student.dateOfBirth || '—'} ·{' '}
+                                {quotaDossierQuery.data.student.gender || '—'}
+                              </p>
+                            </div>
+                            <Badge variant="primary">
+                              {quotaDossierQuery.data.student.applicationStatus}
+                            </Badge>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <p>
+                              <strong>Mobile:</strong>{' '}
+                              {quotaDossierQuery.data.student.mobile || '—'}
+                            </p>
+                            <p>
+                              <strong>Email:</strong> {quotaDossierQuery.data.student.email || '—'}
+                            </p>
+                            <p>
+                              <strong>Guardian:</strong>{' '}
+                              {quotaDossierQuery.data.student.guardianName || '—'}
+                            </p>
+                            <p>
+                              <strong>Guardian Ph:</strong>{' '}
+                              {quotaDossierQuery.data.student.guardianMobile || '—'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Qualifying Academic Details */}
+                        {quotaDossierQuery.data.academic && (
+                          <div className="space-y-2 rounded-md border border-border p-3 text-xs">
+                            <p className="font-semibold text-foreground">
+                              Qualifying Exam: {quotaDossierQuery.data.academic.boardName} (
+                              {quotaDossierQuery.data.academic.streamName})
+                            </p>
+                            <p className="text-foreground-muted">
+                              Reg No: {quotaDossierQuery.data.academic.registerNumber} · Year:{' '}
+                              {quotaDossierQuery.data.academic.passingYear} · Attempts:{' '}
+                              {quotaDossierQuery.data.academic.attemptCount} · Total:{' '}
+                              <strong>
+                                {quotaDossierQuery.data.academic.totalObtainedMarks ?? '—'} /{' '}
+                                {quotaDossierQuery.data.academic.totalMaximumMarks ?? '—'}
+                              </strong>
+                            </p>
+                            {quotaDossierQuery.data.academic.subjects.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {quotaDossierQuery.data.academic.subjects.map((sub, i) => (
+                                  <span
+                                    key={i}
+                                    className="rounded border border-border bg-slate-50 px-2 py-0.5 text-[11px]"
+                                  >
+                                    {sub.subjectName}: <strong>{sub.obtainedMarks}</strong>/
+                                    {sub.maximumMarks}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Claims & Uploaded Documents */}
+                        <div className="space-y-2 rounded-md border border-border p-3 text-xs">
+                          <p className="font-semibold text-foreground">
+                            Claims &amp; Uploaded Documents (
+                            {quotaDossierQuery.data.documents.length})
+                          </p>
+                          {quotaDossierQuery.data.claims.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {quotaDossierQuery.data.claims.map((cl) => (
+                                <Badge key={cl.publicId} variant="accent">
+                                  {cl.claimType}: {cl.claimCode}
+                                  {cl.certificateNumber ? ` (${cl.certificateNumber})` : ''}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                          {quotaDossierQuery.data.documents.length === 0 ? (
+                            <p className="text-foreground-muted">
+                              No uploaded documents on file — inspect physical originals carefully.
+                            </p>
+                          ) : (
+                            <ul className="divide-y divide-border rounded border border-border bg-white">
+                              {quotaDossierQuery.data.documents.map((doc) => (
+                                <li
+                                  key={doc.publicId}
+                                  className="flex items-center justify-between px-2.5 py-1.5"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-foreground">
+                                      {doc.documentCode} — {doc.originalFileName}
+                                    </p>
+                                    <p className="text-[10px] text-foreground-muted">
+                                      {(doc.fileSizeBytes / 1024).toFixed(1)} KB · Uploaded{' '}
+                                      {new Date(doc.uploadedAt).toLocaleDateString()}
+                                    </p>
+                                  </div>
+                                  <Badge variant="default">On File</Badge>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+
+                        {/* Mandatory Pre-Admission Verification Checkboxes */}
+                        <div className="space-y-2 rounded-md border border-amber-200 bg-amber-50/60 p-3 text-xs">
+                          <p className="font-semibold text-amber-900">
+                            3. Mandatory Pre-Admission Verification
+                          </p>
+                          <label className="flex cursor-pointer items-start gap-2">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              checked={quotaVerifyChecks.detailsVerified}
+                              onChange={(e) =>
+                                setQuotaVerifyChecks({
+                                  ...quotaVerifyChecks,
+                                  detailsVerified: e.target.checked,
+                                })
+                              }
+                            />
+                            <span>
+                              Verified student identity, qualifying marks, and Sports / Management
+                              / Community / Special quota eligibility against original certificates.
+                            </span>
+                          </label>
+                          <label className="flex cursor-pointer items-start gap-2">
+                            <input
+                              type="checkbox"
+                              className="mt-0.5"
+                              checked={quotaVerifyChecks.originalsVerified}
+                              onChange={(e) =>
+                                setQuotaVerifyChecks({
+                                  ...quotaVerifyChecks,
+                                  originalsVerified: e.target.checked,
+                                })
+                              }
+                            />
+                            <span>
+                              Physically inspected mandatory original documents (Marklist, TC/CC,
+                              Sports/Community/Management quota certificate) and recorded student
+                              consent.
+                            </span>
+                          </label>
+                        </div>
+
+                        {/* 4. Active University Quota Route (from Super Admin Special Routes) */}
+                        <Select
+                          label="4. Active Quota Route (Enabled by Super Admin) *"
+                          value={quotaProposalForm.poolKey}
+                          onChange={(e) => {
+                            const nextKey = e.target.value;
+                            const chosen = availableCollegeQuotaOptions.find(
+                              (opt) => `${opt.poolCode}|${opt.categoryCode}|${opt.seatType}` === nextKey,
+                            );
+                            setQuotaProposalForm({
+                              ...quotaProposalForm,
+                              poolKey: nextKey,
+                              policyOrderReference:
+                                chosen?.policyOrderReference ||
+                                quotaProposalForm.policyOrderReference,
+                            });
+                          }}
+                          disabled={!quotaProposalForm.courseOfferingPublicId}
+                          required
+                        >
+                          <option value="">
+                            {quotaProposalForm.courseOfferingPublicId
+                              ? availableCollegeQuotaOptions.length > 0
+                                ? 'Select active quota route...'
+                                : 'No active quota routes configured by Super Admin'
+                              : 'Select a course offering first'}
+                          </option>
+                          {availableCollegeQuotaOptions.map((p) => {
+                            const key = `${p.poolCode}|${p.categoryCode}|${p.seatType}`;
+                            return (
+                              <option key={key} value={key} disabled={p.remainingSeats <= 0}>
+                                {p.label}
+                                {p.remainingSeats <= 0 ? ' (FULL)' : ''}
+                              </option>
+                            );
+                          })}
+                        </Select>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <Input
+                            label="5. Policy / Order Reference *"
+                            placeholder="e.g. KU-SPORTS-QUOTA-2026 / MGMT-ORD-01"
+                            value={quotaProposalForm.policyOrderReference}
+                            onChange={(e) =>
+                              setQuotaProposalForm({
+                                ...quotaProposalForm,
+                                policyOrderReference: e.target.value,
+                              })
+                            }
+                            required
+                          />
+                          <Input
+                            label="Evidence / Certificate Reference (Optional)"
+                            placeholder="e.g. Sports Council Cert #1234"
+                            value={quotaProposalForm.evidenceReference}
+                            onChange={(e) =>
+                              setQuotaProposalForm({
+                                ...quotaProposalForm,
+                                evidenceReference: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 border-t border-border pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setProposeQuotaOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={createQuotaProposalMutation.isPending}
+                    disabled={
+                      !quotaProposalForm.courseOfferingPublicId ||
+                      !quotaProposalForm.poolKey ||
+                      !quotaProposalForm.applicationPublicId ||
+                      !quotaProposalForm.policyOrderReference.trim() ||
+                      !quotaVerifyChecks.detailsVerified ||
+                      !quotaVerifyChecks.originalsVerified
+                    }
+                  >
+                    Confirm Verified Quota Admission
+                  </Button>
+                </div>
+              </form>
+            </Modal>
           </div>
         );
       })()}
@@ -1403,15 +2360,28 @@ export function CollegeOperationsWorkspacePage() {
                             <Button
                               size="sm"
                               onClick={() => {
+                                const defaultOfferingId =
+                                  s.courseOffering?.publicId ||
+                                  vacanciesQuery.data?.[0]?.courseOfferingPublicId ||
+                                  '';
+                                const defaultOffering = (vacanciesQuery.data || []).find(
+                                  (v) => v.courseOfferingPublicId === defaultOfferingId,
+                                );
+                                const firstVacant =
+                                  defaultOffering?.pools.find((p) => p.vacancy > 0) ||
+                                  defaultOffering?.pools[0];
                                 setActiveSpotSession(s);
+                                setSpotCandidateSearch('');
+                                setSpotVerifyChecks({
+                                  detailsVerified: false,
+                                  originalsVerified: false,
+                                });
                                 setSpotAllocForm({
-                                  courseOfferingPublicId:
-                                    s.courseOffering?.publicId ||
-                                    vacanciesQuery.data?.[0]?.courseOfferingPublicId ||
-                                    '',
+                                  courseOfferingPublicId: defaultOfferingId,
                                   applicationPublicId: '',
-                                  poolCode: s.allowedPoolCodes[0] || 'OPEN',
-                                  categoryCode: s.allowedPoolCodes[0] || 'OPEN',
+                                  poolCode: firstVacant?.poolCode || '',
+                                  categoryCode: firstVacant?.categoryCode || '',
+                                  seatType: firstVacant?.seatType || 'REGULAR',
                                   remarks: '',
                                 });
                               }}
@@ -1699,17 +2669,36 @@ export function CollegeOperationsWorkspacePage() {
                       <button
                         type="button"
                         onClick={() => setSelectedConvId(c.publicId)}
-                        className={`w-full px-4 py-3 text-left hover:bg-slate-50 ${
-                          selectedConvId === c.publicId ? 'bg-primary/5' : ''
+                        className={`w-full px-4 py-3 text-left transition-colors hover:bg-slate-50 ${
+                          selectedConvId === c.publicId
+                            ? 'border-l-2 border-l-primary bg-primary/5'
+                            : ''
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <p className="font-medium text-sm truncate">{c.subject}</p>
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {c.subject}
+                          </p>
                           {c.unread && <Badge variant="warning">Unread</Badge>}
                         </div>
-                        <p className="text-xs text-foreground-muted">
-                          {c.sectionName} · {c.category} · {c.status}
+                        <p className="mt-0.5 text-xs text-foreground-muted">
+                          <span className="font-medium text-slate-700">{c.sectionName}</span> ·{' '}
+                          {c.category} · {c.status}
                         </p>
+                        {c.lastSenderName && (
+                          <p className="mt-1 text-[11px] text-slate-600">
+                            <strong>
+                              {c.lastSenderSide === 'SECTION' ? 'Section Staff' : 'College'}:
+                            </strong>{' '}
+                            {c.lastSenderName}
+                            {c.lastSenderEmail ? ` (${c.lastSenderEmail})` : ''}
+                          </p>
+                        )}
+                        {c.lastMessagePreview && (
+                          <p className="mt-0.5 truncate text-[11px] text-foreground-muted">
+                            {c.lastMessagePreview}
+                          </p>
+                        )}
                       </button>
                     </li>
                   ))}
@@ -1745,12 +2734,22 @@ export function CollegeOperationsWorkspacePage() {
                               : 'border-border bg-slate-50'
                         }`}
                       >
-                        <div className="mb-1 flex items-center justify-between text-xs text-foreground-muted">
-                          <span className="font-semibold text-foreground">
-                            {m.senderName} ({m.senderSide})
-                            {m.isInternalSectionNote && ' · Internal Section Note'}
-                          </span>
-                          <span>{new Date(m.sentAt).toLocaleString()}</span>
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-foreground-muted">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-foreground">{m.senderName}</span>
+                            {m.senderEmail && (
+                              <span className="text-[11px] text-slate-500">({m.senderEmail})</span>
+                            )}
+                            <Badge variant={m.senderSide === 'SECTION' ? 'primary' : 'accent'}>
+                              {m.senderSide === 'SECTION'
+                                ? m.sectionName || convDetailsQuery.data.sectionName || 'University Section'
+                                : 'College'}
+                            </Badge>
+                            {m.isInternalSectionNote && (
+                              <Badge variant="warning">Internal Section Note</Badge>
+                            )}
+                          </div>
+                          <span className="text-[11px]">{new Date(m.sentAt).toLocaleString()}</span>
                         </div>
                         <p className="whitespace-pre-wrap">{m.body}</p>
                       </div>
@@ -1853,6 +2852,14 @@ export function CollegeOperationsWorkspacePage() {
           />
           {rankListEntriesQuery.isLoading ? (
             <Skeleton className="h-32 w-full" />
+          ) : rankListEntriesQuery.isError ? (
+            <p className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              {extractErrorMessage(rankListEntriesQuery.error, 'Unable to load rank list entries.')}
+            </p>
+          ) : (rankListEntriesQuery.data?.items || []).length === 0 ? (
+            <p className="py-6 text-center text-sm text-foreground-muted">
+              No candidates found in this rank list.
+            </p>
           ) : (
             <div className="max-h-96 overflow-y-auto">
               <table className="w-full text-left text-xs">
@@ -2059,77 +3066,315 @@ export function CollegeOperationsWorkspacePage() {
         </form>
       </Modal>
 
-      {/* MODAL: ALLOCATE SPOT SEAT (COLLEGE) */}
+      {/* MODAL: ALLOCATE SPOT SEAT (COLLEGE — SEARCH + DOCUMENT & DETAILS VERIFICATION) */}
       <Modal
         open={Boolean(activeSpotSession)}
         onClose={() => setActiveSpotSession(null)}
-        title={`Spot Seat Allocation — ${activeSpotSession?.sessionCode || ''}`}
-        description="Server validates live vacancy with row-level lock before allocating."
+        title={`Spot Seat Allocation & Pre-Admission Verification — ${activeSpotSession?.sessionCode || ''}`}
+        description="Step 1: Search & select an eligible candidate. Step 2: Verify student details, marks & original documents. Step 3: Allocate vacant seat atomically."
+        maxWidthClass="max-w-4xl"
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!spotVerifyChecks.detailsVerified || !spotVerifyChecks.originalsVerified) {
+              toast.error('Please verify student details and original documents before confirming spot admission.');
+              return;
+            }
             allocateSpotMutation.mutate();
           }}
-          className="space-y-3"
+          className="space-y-4"
         >
-          <Select
-            label="Course Offering"
-            value={spotAllocForm.courseOfferingPublicId}
-            onChange={(e) =>
-              setSpotAllocForm({ ...spotAllocForm, courseOfferingPublicId: e.target.value })
-            }
-            required
-          >
-            <option value="">Select offering...</option>
-            {(vacanciesQuery.data || []).map((v) => (
-              <option key={v.courseOfferingPublicId} value={v.courseOfferingPublicId}>
-                {v.programmeName} (Vacancy: {v.totalVacancy})
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Eligible Candidate (from Published Rank List)"
-            value={spotAllocForm.applicationPublicId}
-            onChange={(e) =>
-              setSpotAllocForm({ ...spotAllocForm, applicationPublicId: e.target.value })
-            }
-            required
-          >
-            <option value="">Select eligible candidate...</option>
-            {(spotCandidatesQuery.data || [])
-              .filter((c) => c.applicationPublicId)
-              .map((c) => (
-                <option key={c.rankListEntryPublicId} value={c.applicationPublicId!}>
-                  #{c.rankPosition} · {c.studentName} ({c.applicationNumber}) — Score {c.finalScore}
-                </option>
-              ))}
-          </Select>
-          <div className="grid grid-cols-2 gap-3">
-            <Input
-              label="Pool Code"
-              value={spotAllocForm.poolCode}
-              onChange={(e) =>
-                setSpotAllocForm({ ...spotAllocForm, poolCode: e.target.value.toUpperCase() })
-              }
-              required
-            />
-            <Input
-              label="Category Code"
-              value={spotAllocForm.categoryCode}
-              onChange={(e) =>
-                setSpotAllocForm({
-                  ...spotAllocForm,
-                  categoryCode: e.target.value.toUpperCase(),
-                })
-              }
-            />
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* LEFT: COURSE + CANDIDATE SEARCH & LIST */}
+            <div className="space-y-3 lg:col-span-5">
+              <Select
+                label="1. Course Offering"
+                value={spotAllocForm.courseOfferingPublicId}
+                onChange={(e) => {
+                  const nextOfferingId = e.target.value;
+                  const nextOffering = (vacanciesQuery.data || []).find(
+                    (v) => v.courseOfferingPublicId === nextOfferingId,
+                  );
+                  const firstVacant =
+                    nextOffering?.pools.find((p) => p.vacancy > 0) ||
+                    nextOffering?.pools[0];
+                  setSpotVerifyChecks({ detailsVerified: false, originalsVerified: false });
+                  setSpotAllocForm({
+                    ...spotAllocForm,
+                    courseOfferingPublicId: nextOfferingId,
+                    applicationPublicId: '',
+                    poolCode: firstVacant?.poolCode || '',
+                    categoryCode: firstVacant?.categoryCode || '',
+                    seatType: firstVacant?.seatType || 'REGULAR',
+                  });
+                }}
+                required
+              >
+                <option value="">Select offering...</option>
+                {(vacanciesQuery.data || []).map((v) => (
+                  <option key={v.courseOfferingPublicId} value={v.courseOfferingPublicId}>
+                    {v.programmeName} (Vacancy: {v.totalVacancy})
+                  </option>
+                ))}
+              </Select>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-foreground">
+                  2. Search Eligible Student (Name or Application No.)
+                </label>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-foreground-muted" />
+                  <input
+                    type="search"
+                    value={spotCandidateSearch}
+                    onChange={(e) => setSpotCandidateSearch(e.target.value)}
+                    placeholder="Type name or KU-2026-S..."
+                    className="h-9 w-full rounded-md border border-border bg-surface pl-9 pr-3 text-sm focus:border-primary focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto rounded-md border border-border divide-y divide-border">
+                {spotCandidatesQuery.isLoading ? (
+                  <div className="p-3"><Skeleton className="h-24 w-full" /></div>
+                ) : (spotCandidatesQuery.data || []).filter((c) => c.applicationPublicId).length === 0 ? (
+                  <p className="p-3 text-xs text-foreground-muted">
+                    No eligible unjoined candidates found for this search.
+                  </p>
+                ) : (
+                  (spotCandidatesQuery.data || [])
+                    .filter((c) => c.applicationPublicId)
+                    .map((c) => {
+                      const isSelected = spotAllocForm.applicationPublicId === c.applicationPublicId;
+                      return (
+                        <button
+                          key={c.rankListEntryPublicId}
+                          type="button"
+                          onClick={() => {
+                            setSpotVerifyChecks({ detailsVerified: false, originalsVerified: false });
+                            setSpotAllocForm({
+                              ...spotAllocForm,
+                              applicationPublicId: c.applicationPublicId!,
+                            });
+                          }}
+                          className={`w-full px-3 py-2.5 text-left transition-colors ${
+                            isSelected
+                              ? 'bg-primary/10 border-l-2 border-l-primary'
+                              : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-foreground truncate">
+                              #{c.rankPosition} · {c.studentName}
+                            </span>
+                            <Badge variant="default" className="text-[10px]">
+                              {c.categoryClaimCode || 'GEN'}
+                            </Badge>
+                          </div>
+                          <p className="mt-0.5 font-mono text-[11px] text-foreground-muted">
+                            {c.applicationNumber} · Index {c.finalScore}
+                          </p>
+                        </button>
+                      );
+                    })
+                )}
+              </div>
+            </div>
+
+            {/* RIGHT: STUDENT DOSSIER, DOCUMENT VERIFICATION & POOL SELECTION */}
+            <div className="space-y-3 lg:col-span-7">
+              {!spotAllocForm.applicationPublicId ? (
+                <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-md border border-dashed border-border bg-slate-50/50 p-6 text-center">
+                  <ShieldCheck className="mb-2 h-8 w-8 text-foreground-muted" />
+                  <p className="text-sm font-medium text-foreground">
+                    Select a Student to Inspect Details &amp; Documents
+                  </p>
+                  <p className="mt-1 max-w-sm text-xs text-foreground-muted">
+                    Search and click a candidate on the left to review their profile, qualifying exam marks, category claims, and uploaded documents before allocating a spot seat.
+                  </p>
+                </div>
+              ) : spotDossierQuery.isLoading ? (
+                <Skeleton className="h-64 w-full" />
+              ) : spotDossierQuery.data ? (
+                <div className="space-y-3">
+                  {/* Personal & Academic Summary */}
+                  <div className="rounded-md border border-border bg-slate-50/60 p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          {spotDossierQuery.data.student.fullName}
+                        </p>
+                        <p className="font-mono text-xs text-foreground-muted">
+                          {spotDossierQuery.data.student.applicationNumber} · DOB: {spotDossierQuery.data.student.dateOfBirth || '—'} · {spotDossierQuery.data.student.gender || '—'}
+                        </p>
+                      </div>
+                      <Badge variant="primary">
+                        {spotDossierQuery.data.student.applicationStatus}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <p><strong>Mobile:</strong> {spotDossierQuery.data.student.mobile || '—'}</p>
+                      <p><strong>Email:</strong> {spotDossierQuery.data.student.email || '—'}</p>
+                      <p><strong>Guardian:</strong> {spotDossierQuery.data.student.guardianName || '—'}</p>
+                      <p><strong>Guardian Ph:</strong> {spotDossierQuery.data.student.guardianMobile || '—'}</p>
+                    </div>
+                  </div>
+
+                  {/* Qualifying Academic Details */}
+                  {spotDossierQuery.data.academic && (
+                    <div className="rounded-md border border-border p-3 space-y-2 text-xs">
+                      <p className="font-semibold text-foreground">
+                        Qualifying Exam: {spotDossierQuery.data.academic.boardName} ({spotDossierQuery.data.academic.streamName})
+                      </p>
+                      <p className="text-foreground-muted">
+                        Reg No: {spotDossierQuery.data.academic.registerNumber} · Year: {spotDossierQuery.data.academic.passingYear} · Attempts: {spotDossierQuery.data.academic.attemptCount} · Total:{' '}
+                        <strong>
+                          {spotDossierQuery.data.academic.totalObtainedMarks ?? '—'} /{' '}
+                          {spotDossierQuery.data.academic.totalMaximumMarks ?? '—'}
+                        </strong>
+                      </p>
+                      {spotDossierQuery.data.academic.subjects.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {spotDossierQuery.data.academic.subjects.map((sub, i) => (
+                            <span
+                              key={i}
+                              className="rounded border border-border bg-slate-50 px-2 py-0.5 text-[11px]"
+                            >
+                              {sub.subjectName}: <strong>{sub.obtainedMarks}</strong>/{sub.maximumMarks}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Claims & Uploaded Documents */}
+                  <div className="rounded-md border border-border p-3 space-y-2 text-xs">
+                    <p className="font-semibold text-foreground">
+                      Claims &amp; Uploaded Documents ({spotDossierQuery.data.documents.length})
+                    </p>
+                    {spotDossierQuery.data.claims.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {spotDossierQuery.data.claims.map((cl) => (
+                          <Badge key={cl.publicId} variant="accent">
+                            {cl.claimType}: {cl.claimCode}
+                            {cl.certificateNumber ? ` (${cl.certificateNumber})` : ''}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                    {spotDossierQuery.data.documents.length === 0 ? (
+                      <p className="text-foreground-muted">No uploaded documents on file — inspect physical originals carefully.</p>
+                    ) : (
+                      <ul className="divide-y divide-border rounded border border-border bg-white">
+                        {spotDossierQuery.data.documents.map((doc) => (
+                          <li
+                            key={doc.publicId}
+                            className="flex items-center justify-between px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-medium text-foreground truncate">
+                                {doc.documentCode} — {doc.originalFileName}
+                              </p>
+                              <p className="text-[10px] text-foreground-muted">
+                                {(doc.fileSizeBytes / 1024).toFixed(1)} KB · Uploaded{' '}
+                                {new Date(doc.uploadedAt).toLocaleDateString()}
+                              </p>
+                            </div>
+                            <Badge variant="default">On File</Badge>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Mandatory Pre-Admission Verification Checkboxes */}
+                  <div className="rounded-md border border-amber-200 bg-amber-50/60 p-3 space-y-2 text-xs">
+                    <p className="font-semibold text-amber-900">
+                      3. Mandatory Pre-Admission Verification
+                    </p>
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={spotVerifyChecks.detailsVerified}
+                        onChange={(e) =>
+                          setSpotVerifyChecks((prev) => ({
+                            ...prev,
+                            detailsVerified: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>
+                        Verified student identity, qualifying marks, and reservation/category claims against original certificates.
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={spotVerifyChecks.originalsVerified}
+                        onChange={(e) =>
+                          setSpotVerifyChecks((prev) => ({
+                            ...prev,
+                            originalsVerified: e.target.checked,
+                          }))
+                        }
+                      />
+                      <span>
+                        Physically inspected mandatory original documents (Marklist, TC/CC, Community/Income certificate where applicable).
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Pool Selection & Remarks */}
+                  {(() => {
+                    const selectedOffering = (vacanciesQuery.data || []).find(
+                      (v) => v.courseOfferingPublicId === spotAllocForm.courseOfferingPublicId,
+                    );
+                    const matrixPools = selectedOffering?.pools || [];
+                    const selectedKey = `${spotAllocForm.poolCode}|${spotAllocForm.categoryCode}|${spotAllocForm.seatType}`;
+                    return (
+                      <Select
+                        label="4. Approved Seat Pool & Category (Live Vacancy)"
+                        value={selectedKey}
+                        onChange={(e) => {
+                          const [poolCode, categoryCode, seatType] = e.target.value.split('|');
+                          setSpotAllocForm({
+                            ...spotAllocForm,
+                            poolCode: poolCode || '',
+                            categoryCode: categoryCode || '',
+                            seatType: seatType || 'REGULAR',
+                          });
+                        }}
+                        required
+                      >
+                        <option value="||REGULAR">Select vacant pool from approved seat matrix...</option>
+                        {matrixPools.map((p, idx) => (
+                          <option
+                            key={`${p.poolCode}-${p.categoryCode}-${p.seatType}-${idx}`}
+                            value={`${p.poolCode}|${p.categoryCode}|${p.seatType}`}
+                            disabled={p.vacancy <= 0}
+                          >
+                            {p.poolName} — {p.poolCode} / {p.categoryCode} [{p.seatType}] (Vacancy: {p.vacancy})
+                          </option>
+                        ))}
+                      </Select>
+                    );
+                  })()}
+
+                  <Input
+                    label="Verification / Allocation Remarks (Optional)"
+                    placeholder="e.g., Originals verified in person; spot seat allotted."
+                    value={spotAllocForm.remarks}
+                    onChange={(e) => setSpotAllocForm({ ...spotAllocForm, remarks: e.target.value })}
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
-          <Input
-            label="Remarks (Optional)"
-            value={spotAllocForm.remarks}
-            onChange={(e) => setSpotAllocForm({ ...spotAllocForm, remarks: e.target.value })}
-          />
+
           <div className="flex justify-end gap-2 border-t border-border pt-3">
             <Button
               type="button"
@@ -2138,8 +3383,16 @@ export function CollegeOperationsWorkspacePage() {
             >
               Cancel
             </Button>
-            <Button type="submit" loading={allocateSpotMutation.isPending}>
-              Confirm Spot Allocation
+            <Button
+              type="submit"
+              loading={allocateSpotMutation.isPending}
+              disabled={
+                !spotAllocForm.applicationPublicId ||
+                !spotVerifyChecks.detailsVerified ||
+                !spotVerifyChecks.originalsVerified
+              }
+            >
+              Confirm Verified Spot Allocation
             </Button>
           </div>
         </form>

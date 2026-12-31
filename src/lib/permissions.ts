@@ -104,6 +104,9 @@ export function getPortalHomePath(user: AuthUser | null | undefined): string {
     ) {
       return ROUTE_PATHS.COLLEGE_OPERATIONS;
     }
+    if (hasPermission(user, PERMISSIONS.COLLEGE_MESSAGES_MANAGE)) {
+      return ROUTE_PATHS.SECTION_MESSAGES;
+    }
     if (hasPermission(user, PERMISSIONS.DASHBOARD_READ)) {
       return ROUTE_PATHS.DASHBOARD;
     }

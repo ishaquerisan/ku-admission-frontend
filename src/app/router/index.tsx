@@ -100,8 +100,11 @@ const AdmissionConfirmationWorkspacePage = lazyNamed(() => import('@/features/ad
 // Level 10 — College Admission, Verification, Spot Admissions & Section Messaging
 const CollegeDashboardPage = lazyNamed(() => import('@/features/college-operations/pages/CollegeDashboardPage'), 'CollegeDashboardPage');
 const CollegeOperationsWorkspacePage = lazyNamed(() => import('@/features/college-operations/pages/CollegeOperationsWorkspacePage'), 'CollegeOperationsWorkspacePage');
+const SectionMessagesPage = lazyNamed(() => import('@/features/college-operations/pages/SectionMessagesPage'), 'SectionMessagesPage');
 // Level 11 — Section Administration & Special Admission Routes
 const SectionAdminWorkspacePage = lazyNamed(() => import('@/features/section-admin/pages/SectionAdminWorkspacePage'), 'SectionAdminWorkspacePage');
+// Level 12 — Post-Third Allotment, Final Register & Exam-Ready Dataset
+const PostAllotmentWorkspacePage = lazyNamed(() => import('@/features/post-allotment/pages/PostAllotmentWorkspacePage'), 'PostAllotmentWorkspacePage');
 
 export const router = createBrowserRouter([
   {
@@ -131,6 +134,10 @@ export const router = createBrowserRouter([
       {
         path: 'admission-confirmation',
         element: <AdmissionConfirmationWorkspacePage />,
+      },
+      {
+        path: 'post-allotment',
+        element: <PostAllotmentWorkspacePage />,
       },
       {
         path: 'staff',
@@ -518,12 +525,29 @@ export const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      {
+        path: 'section-messages',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.COLLEGE_MESSAGES_MANAGE}>
+            <SectionMessagesPage />
+          </ProtectedRoute>
+        ),
+      },
       // Level 11 — Section Administration & Special Admission Routes
       {
         path: 'section-administration',
         element: (
           <ProtectedRoute requiredPermission={PERMISSIONS.SECTION_DASHBOARD_VIEW}>
             <SectionAdminWorkspacePage />
+          </ProtectedRoute>
+        ),
+      },
+      // Level 12 — Post-Third Allotment, Final Register & Exam-Ready Dataset
+      {
+        path: 'post-allotment',
+        element: (
+          <ProtectedRoute requiredPermission={PERMISSIONS.POST_ALLOTMENT_VIEW}>
+            <PostAllotmentWorkspacePage />
           </ProtectedRoute>
         ),
       },

@@ -197,7 +197,10 @@ export interface SpotAllocationItem {
 export interface ConversationSummaryItem {
   publicId: string;
   conversationCode: string;
-  college: { publicId: string; name: string } | null;
+  targetType?: 'COLLEGE' | 'SECTION_STAFF';
+  college: { publicId: string; collegeCode?: string; name: string } | null;
+  recipientStaff?: { publicId: string; fullName: string; email: string | null } | null;
+  receiverLabel?: string;
   sectionName: string;
   category: string;
   priority: string;
@@ -206,12 +209,26 @@ export interface ConversationSummaryItem {
   lastMessageAt: string;
   unread: boolean;
   createdAt: string;
+  startedByName?: string | null;
+  startedByEmail?: string | null;
+  startedBySide?: 'COLLEGE' | 'SECTION' | null;
+  lastSenderName?: string | null;
+  lastSenderEmail?: string | null;
+  lastSenderSide?: 'COLLEGE' | 'SECTION' | null;
+  lastMessagePreview?: string | null;
+  messageCount?: number;
 }
 
 export interface ConversationDetailsItem {
   publicId: string;
   conversationCode: string;
-  college: { publicId: string; name: string } | null;
+  targetType?: 'COLLEGE' | 'SECTION_STAFF';
+  college: { publicId: string; collegeCode?: string; name: string } | null;
+  recipientStaff?: { publicId: string; fullName: string; email: string | null } | null;
+  receiverLabel?: string;
+  startedByName?: string | null;
+  startedByEmail?: string | null;
+  startedBySide?: 'COLLEGE' | 'SECTION' | null;
   sectionName: string;
   category: string;
   priority: string;
@@ -222,10 +239,26 @@ export interface ConversationDetailsItem {
     publicId: string;
     senderSide: 'COLLEGE' | 'SECTION';
     senderName: string;
+    senderEmail?: string | null;
+    sectionName?: string | null;
     body: string;
     isInternalSectionNote: boolean;
     sentAt: string;
   }>;
+}
+
+export interface SectionStaffRecipientItem {
+  publicId: string;
+  fullName: string;
+  email: string | null;
+  mobile: string | null;
+}
+
+export interface CollegeRecipientItem {
+  publicId: string;
+  collegeCode: string;
+  name: string;
+  district: string | null;
 }
 
 export interface QuotaAdmissionRowItem {
@@ -286,34 +319,26 @@ export const collegeOperationsApi = {
     rankListPublicId: string,
     params: { search?: string; page?: number; limit?: number },
   ): Promise<{
-    rankList: {
-      publicId: string;
-      rankListCode: string;
-      rankListName: string;
-      rankListType: string;
-      listVersion: number;
-      programmeName: string;
-      publishedAt: string | null;
-    };
     items: CollegeRankListEntryItem[];
     meta: PaginationMeta;
   }> {
     const res = await apiClient.get<
-      ApiSuccessResponse<{
-        rankList: {
-          publicId: string;
-          rankListCode: string;
-          rankListName: string;
-          rankListType: string;
-          listVersion: number;
-          programmeName: string;
-          publishedAt: string | null;
-        };
-        items: CollegeRankListEntryItem[];
-        meta: PaginationMeta;
-      }>
+      ApiSuccessResponse<
+        | CollegeRankListEntryItem[]
+        | { items: CollegeRankListEntryItem[]; meta?: PaginationMeta }
+      >
     >(`/college/rank-lists/${rankListPublicId}/entries`, { params });
-    return res.data.data;
+    const raw = res.data.data;
+    const items = Array.isArray(raw) ? raw : raw?.items ?? [];
+    const meta =
+      (res.data.meta as PaginationMeta | undefined) ??
+      (!Array.isArray(raw) ? raw?.meta : undefined) ?? {
+        page: params.page ?? 1,
+        limit: params.limit ?? 50,
+        totalItems: items.length,
+        totalPages: 1,
+      };
+    return { items, meta };
   },
 
   async getVacancies(collegePublicId?: string): Promise<OfferingVacancyItem[]> {
@@ -428,6 +453,62 @@ export const collegeOperationsApi = {
     return res.data.data;
   },
 
+  async getSpotCandidateDossier(
+    sessionPublicId: string,
+    applicationPublicId: string,
+  ): Promise<{
+    student: {
+      applicationPublicId: string;
+      applicationNumber: string;
+      applicationStatus: string;
+      fullName: string;
+      dateOfBirth: string | null;
+      gender: string | null;
+      nationality: string | null;
+      guardianName: string | null;
+      guardianMobile: string | null;
+      email: string | null;
+      mobile: string | null;
+    };
+    academic: {
+      boardName: string;
+      streamName: string;
+      qualifyingExamName: string;
+      registerNumber: string;
+      passingYear: number;
+      resultStatus: string;
+      attemptCount: number;
+      totalObtainedMarks: string | null;
+      totalMaximumMarks: string | null;
+      subjects: Array<{
+        subjectName: string;
+        obtainedMarks: string | null;
+        maximumMarks: string | null;
+      }>;
+    } | null;
+    claims: Array<{
+      publicId: string;
+      claimType: string;
+      claimCode: string;
+      certificateNumber: string | null;
+      issuingAuthority: string | null;
+      status: string;
+    }>;
+    documents: Array<{
+      publicId: string;
+      documentCode: string;
+      originalFileName: string;
+      mimeType: string;
+      fileSizeBytes: number;
+      uploadedAt: string;
+    }>;
+  }> {
+    const res = await apiClient.get(
+      `/college/spot-admissions/sessions/${sessionPublicId}/candidates/${applicationPublicId}/dossier`,
+    );
+    return res.data.data;
+  },
+
   async allocateSpotSeat(
     sessionPublicId: string,
     payload: {
@@ -454,8 +535,23 @@ export const collegeOperationsApi = {
     return res.data.data;
   },
 
+  async listCollegeRecipients(): Promise<CollegeRecipientItem[]> {
+    const res = await apiClient.get<ApiSuccessResponse<CollegeRecipientItem[]>>(
+      '/college/messages/recipients/colleges',
+    );
+    return res.data.data;
+  },
+
+  async listSectionStaffRecipients(): Promise<SectionStaffRecipientItem[]> {
+    const res = await apiClient.get<ApiSuccessResponse<SectionStaffRecipientItem[]>>(
+      '/college/messages/recipients/section-staff',
+    );
+    return res.data.data;
+  },
+
   async listConversations(params?: {
     collegePublicId?: string;
+    targetType?: 'ALL' | 'COLLEGE' | 'SECTION_STAFF';
     category?: string;
     status?: string;
   }): Promise<ConversationSummaryItem[]> {
@@ -468,6 +564,7 @@ export const collegeOperationsApi = {
 
   async createConversation(payload: {
     collegePublicId?: string;
+    recipientUserPublicId?: string;
     sectionName: string;
     category: string;
     priority?: string;

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
+  Eye,
   Pencil,
   Plus,
   RefreshCw,
@@ -283,8 +284,23 @@ export function SectionAdminWorkspacePage() {
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
+  const ROUTE_CATEGORY_DEFAULT_POOL: Record<string, string> = {
+    SPORTS: 'SPORTS',
+    MANAGEMENT: 'MANAGEMENT',
+    COMMUNITY_MINORITY: 'COMMUNITY',
+    DISABILITY: 'ADD_PWBD',
+    ISLAND_REMOTE: 'ADD_ISLAND',
+  };
+
   const createRouteMutation = useMutation({
-    mutationFn: () => sectionAdminApi.createSpecialRoute(routeForm),
+    mutationFn: () =>
+      sectionAdminApi.createSpecialRoute({
+        ...routeForm,
+        seatPoolCode:
+          routeForm.seatPoolCode?.trim() ||
+          ROUTE_CATEGORY_DEFAULT_POOL[routeForm.routeCategory] ||
+          routeForm.routeCategory,
+      }),
     onSuccess: () => {
       toast.success('Special admission route configured.');
       queryClient.invalidateQueries({ queryKey: ['section-admin', 'special-routes'] });
@@ -933,18 +949,33 @@ export function SectionAdminWorkspacePage() {
             ) : (
               <div className="space-y-3">
                 {(specialRoutesQuery.data || []).map((r) => (
-                  <div key={r.publicId} className="rounded-md border border-border p-3 text-sm flex items-center justify-between">
+                  <div
+                    key={r.publicId}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3 text-sm"
+                  >
                     <div>
                       <p className="font-medium">
-                        {r.routeName} <span className="font-mono text-xs text-foreground-muted">({r.routeCode})</span>
+                        {r.routeName}{' '}
+                        <span className="font-mono text-xs text-foreground-muted">
+                          ({r.routeCode})
+                        </span>
                       </p>
                       <p className="text-xs text-foreground-muted">
-                        Category: {r.routeCategory} · Order: {r.policyOrderReference} · Section: {r.responsibleSection}
+                        Category: {r.routeCategory} · Order: {r.policyOrderReference} · Section:{' '}
+                        {r.responsibleSection}
                       </p>
                     </div>
-                    <Badge variant={r.status === 'ACTIVE' ? 'success' : 'muted'}>
-                      {r.status} ({r.applicationCount} claims)
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={r.status === 'ACTIVE' ? 'success' : 'muted'}>
+                        {r.status} ({r.applicationCount} claims)
+                      </Badge>
+                      <Link to="/college-operations?tab=quotas">
+                        <Button size="sm" variant="outline">
+                          <Eye className="h-3.5 w-3.5" />
+                          View
+                        </Button>
+                      </Link>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1186,17 +1217,22 @@ export function SectionAdminWorkspacePage() {
             required
           />
           <Select
-            label="Category"
+            label="Seat Matrix Quota Category"
             value={routeForm.routeCategory}
-            onChange={(e) => setRouteForm({ ...routeForm, routeCategory: e.target.value })}
+            onChange={(e) => {
+              const cat = e.target.value;
+              setRouteForm({
+                ...routeForm,
+                routeCategory: cat,
+                seatPoolCode: ROUTE_CATEGORY_DEFAULT_POOL[cat] || cat,
+              });
+            }}
           >
-            <option value="SPORTS">Sports Admission</option>
-            <option value="COMMUNITY_MINORITY">Community / Minority</option>
-            <option value="DISABILITY">PwBD / Disability</option>
-            <option value="EX_SERVICE">Ex-Service / Armed Forces</option>
-            <option value="ISLAND_REMOTE">Island / Remote Area</option>
-            <option value="LINGUISTIC">Linguistic</option>
-            <option value="OTHER_PROSPECTUS">Other Prospectus Route</option>
+            <option value="SPORTS">Sports Quota (SPORTS)</option>
+            <option value="MANAGEMENT">Management Quota (MANAGEMENT)</option>
+            <option value="COMMUNITY_MINORITY">Community Quota (COMMUNITY)</option>
+            <option value="DISABILITY">PwBD Additional (ADD_PWBD)</option>
+            <option value="ISLAND_REMOTE">Island Nominee (ADD_ISLAND)</option>
           </Select>
           <Input
             label="Policy / Prospectus Order Reference"

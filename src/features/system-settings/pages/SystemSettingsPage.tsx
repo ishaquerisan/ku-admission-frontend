@@ -118,6 +118,12 @@ export function SystemSettingsPage() {
         'When OFF (Closed), colleges can view allotted/admitted student details read-only — reporting, verification & joining buttons are disabled.',
     },
     {
+      key: 'final_admitted_verification_open',
+      title: 'Final Admitted Students Verification Window',
+      description:
+        'When OFF (Closed), colleges can view their final admitted student list (Allotment, Spot & Quota) read-only and cannot verify currently-studying status or submit final verification.',
+    },
+    {
       key: 'college_spot_admission_open',
       title: 'College Spot Admission Window',
       description:

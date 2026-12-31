@@ -168,6 +168,13 @@ const SECTION_MODULE_CAPABILITIES: Array<{
       'allotment.vacancy.view',
     ],
   },
+  {
+    id: 'section_messages',
+    label: 'Section Messages',
+    shortLabel: 'Messages',
+    description: 'View, send, and reply to College ↔ Section and Admin ↔ Section Staff messages.',
+    permissions: ['college.messages.manage'],
+  },
 ];
 
 const SECTION_ALLOWED_PERMISSION_CODES: string[] = Array.from(
@@ -657,7 +664,7 @@ export function SectionStaffPage() {
                     setSelectedPerms(new Set(SECTION_ALLOWED_PERMISSION_CODES))
                   }
                 >
-                  Select All 9
+                  Select All
                 </Button>
                 <Button
                   size="sm"
@@ -836,7 +843,7 @@ export function SectionStaffPage() {
                     setCreateSelectedPerms(new Set(SECTION_ALLOWED_PERMISSION_CODES))
                   }
                 >
-                  Select All 9
+                  Select All
                 </Button>
                 <Button
                   size="sm"

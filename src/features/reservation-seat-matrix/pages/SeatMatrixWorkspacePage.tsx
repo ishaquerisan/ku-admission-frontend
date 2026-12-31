@@ -117,8 +117,8 @@ const SEAT_PATTERNS: Record<
 };
 
 const ADDITIONAL_OPTIONS = [
+  { categoryCode: 'SPORTS', poolCode: 'SPORTS', poolName: 'Sports Quota' },
   { categoryCode: 'PWBD', poolCode: 'ADD_PWBD', poolName: 'PwBD Additional' },
-  { categoryCode: 'SPORTS', poolCode: 'ADD_SPORTS', poolName: 'Sports Quota' },
   { categoryCode: 'EWS', poolCode: 'ADD_EWS', poolName: 'EWS Supernumerary' },
   { categoryCode: 'TRANSGENDER', poolCode: 'ADD_TRANSGENDER', poolName: 'Transgender Additional' },
   { categoryCode: 'ISLAND_NOMINEE', poolCode: 'ADD_ISLAND', poolName: 'Island Nominee' },
@@ -138,7 +138,7 @@ function computeSplit(totalSeats: number, pattern: PatternCode): SeatRowDraft[] 
     item.floor += 1;
     rem -= 1;
   }
-  return exact
+  const regularRows: SeatRowDraft[] = exact
     .sort((a, b) => a.idx - b.idx)
     .map((x) => ({
       key: `${x.poolCode}-${x.categoryCode}`,
@@ -149,6 +149,19 @@ function computeSplit(totalSeats: number, pattern: PatternCode): SeatRowDraft[] 
       percentageApplied: x.pct,
       allocatedSeatCount: x.floor,
     }));
+
+  // Default 2 Sports Quota additional seats per course (editable by Admin; excluded from CAP Allotment)
+  regularRows.push({
+    key: 'SPORTS-SPORTS-ADDITIONAL',
+    categoryCode: 'SPORTS',
+    poolCode: 'SPORTS',
+    poolName: 'Sports Quota',
+    seatType: 'ADDITIONAL',
+    percentageApplied: null,
+    allocatedSeatCount: totalSeats > 0 ? 2 : 0,
+  });
+
+  return regularRows;
 }
 
 export function SeatMatrixWorkspacePage() {

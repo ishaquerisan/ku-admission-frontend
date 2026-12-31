@@ -267,4 +267,16 @@ export const PERMISSIONS = {
   SECTION_SPECIAL_ADMISSIONS_MANAGE: 'section.special_admissions.manage',
   SECTION_WORK_QUEUE_VIEW: 'section.work_queue.view',
   SECTION_REPORTS_EXPORT: 'section.reports.export',
+
+  // Level 12 — Post-Third Allotment Completion, Quota Proposals, Final Register & Exam-Ready Dataset
+  POST_ALLOTMENT_VIEW: 'post_allotment.view',
+  POST_ALLOTMENT_CLOSEOUT: 'post_allotment.closeout',
+  COLLEGE_QUOTA_PROPOSE: 'college.quota.propose',
+  SECTION_QUOTA_DECIDE: 'section.quota.decide',
+  COLLEGE_FINAL_REGISTER_SUBMIT: 'college.final_register.submit',
+  SECTION_FINAL_REGISTER_REVIEW: 'section.final_register.review',
+  FINAL_DATASET_RECONCILE: 'final_dataset.reconcile',
+  FINAL_DATASET_APPROVE_LOCK: 'final_dataset.approve_lock',
+  FINAL_DATASET_AMEND: 'final_dataset.amend',
+  EXAM_HANDOFF_EXPORT: 'exam_handoff.export',
 } as const;
